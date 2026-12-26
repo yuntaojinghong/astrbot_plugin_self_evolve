@@ -3,395 +3,721 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>自进化 · AstrBot 群聊语感与记忆插件</title>
-<meta name="description" content="自进化：从真实互动里学会每个群的说话方式与该记住的事——有界、可解释、可回滚。">
+<title>自进化 — 让机器人学会这个群怎么回话</title>
+<meta name="description" content="自进化：AstrBot 插件。只从真实互动里学习每个群的说话方式，所有调整有硬上限、样本门槛与时间衰减，每次变化都能解释、能回滚。">
 <link rel="icon" href="favicon.png">
 <style>
   :root {
-    --bg: #fbfbfc;
+    --bg: #f6f9fd;
     --surface: #ffffff;
-    --surface-2: #f3f4f6;
-    --line: #e5e6ea;
-    --line-strong: #cfd2d8;
-    --fg: #141518;
-    --fg-2: #54575f;
-    --fg-3: #8a8d95;
-    --accent: #2f6fe0;
-    --accent-soft: #eaf0fd;
-    --accent-fg: #ffffff;
-    --radius: 12px;
+    --surface-2: #edf2fa;
+    --fg: #11151d;
+    --fg-2: #546074;
+    --fg-3: #8893a8;
+    --line: #dde6f1;
+    --line-2: #c3d0e2;
+    --accent: #2360c9;
+    --accent-bright: #4C8DF6;
+    --accent-soft: #e5eefc;
+    --ok: #1f8f63;
+    --shadow: 0 1px 2px rgba(12, 22, 40, .04), 0 28px 70px -32px rgba(12, 22, 40, .28);
+    --radius: 16px;
     --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
     --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-    --max: 1040px;
+    --max: 1120px;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0b0c0e;
-      --surface: #111215;
-      --surface-2: #17181c;
-      --line: #24262b;
-      --line-strong: #34373e;
-      --fg: #eceef0;
-      --fg-2: #a4a7af;
-      --fg-3: #6f737a;
-      --accent: #7aa7ff;
-      --accent-soft: #162238;
-      --accent-fg: #0b1220;
+      --bg: #0a0c12;
+      --surface: #11141c;
+      --surface-2: #171b26;
+      --fg: #edf0f7;
+      --fg-2: #9fa9bd;
+      --fg-3: #6d768a;
+      --line: #212736;
+      --line-2: #323b4f;
+      --accent: #6aa8ff;
+      --accent-bright: #4C8DF6;
+      --accent-soft: #13213a;
+      --ok: #3fb984;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 30px 80px -36px rgba(0, 0, 0, .85);
     }
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
   body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--fg);
-    font: 15px/1.65 var(--sans);
-    -webkit-font-smoothing: antialiased;
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.65 var(--sans); -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(900px 440px at 74% -12%, color-mix(in srgb, var(--accent-bright) 16%, transparent), transparent 68%),
+      radial-gradient(680px 360px at 4% 6%, color-mix(in srgb, var(--accent-bright) 7%, transparent), transparent 62%);
   }
   a { color: inherit; text-decoration: none; }
   a:hover { color: var(--accent); }
-  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 28px; }
   code { font-family: var(--mono); }
 
-  .top { border-bottom: 1px solid var(--line); background: var(--bg); }
-  .top .wrap { display: flex; align-items: center; gap: 12px; height: 64px; }
-  .mark { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: .01em; }
-  .mark svg { display: block; width: 28px; height: 28px; border-radius: 7px; }
-  .top nav { margin-left: 20px; display: flex; gap: 18px; font-size: 13.5px; color: var(--fg-2); }
-  .top nav a:hover { color: var(--fg); }
-  .top .right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-  .ver { font-family: var(--mono); font-size: 11.5px; color: var(--fg-2); border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; }
-  .ghost-btn { font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 5px 11px; color: var(--fg-2); transition: border-color .14s, color .14s, background .14s; }
-  .ghost-btn:hover { color: var(--fg); border-color: var(--line-strong); background: var(--surface); }
+  /* ---------------- 导航 ---------------- */
+  .nav {
+    position: sticky; top: 0; z-index: 40;
+    background: color-mix(in srgb, var(--bg) 84%, transparent);
+    backdrop-filter: saturate(1.4) blur(14px);
+    -webkit-backdrop-filter: saturate(1.4) blur(14px);
+    border-bottom: 1px solid var(--line);
+  }
+  .nav .wrap { display: flex; align-items: center; gap: 26px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 14.5px; font-weight: 600; letter-spacing: .01em; }
+  .brand svg { width: 26px; height: 26px; border-radius: 7px; display: block; }
+  .nav-links { display: flex; gap: 22px; font-size: 13.5px; color: var(--fg-2); }
+  .nav-links a { transition: color .15s; }
+  .nav-links a:hover { color: var(--fg); }
+  .nav-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .ver { font-family: var(--mono); font-size: 11px; color: var(--fg-3); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; }
+  .gh {
+    display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500;
+    border: 1px solid var(--line-2); border-radius: 9px; padding: 6px 12px; color: var(--fg);
+    transition: background .15s, border-color .15s;
+  }
+  .gh:hover { background: var(--surface); border-color: var(--fg-3); color: var(--fg); }
+  .gh svg { width: 15px; height: 15px; }
 
-  .hero { padding: 76px 0 56px; border-bottom: 1px solid var(--line); }
-  .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 16px; }
-  h1 { margin: 0; font-size: clamp(34px, 5.4vw, 54px); line-height: 1.12; font-weight: 650; letter-spacing: -0.025em; }
-  .lead { margin: 18px 0 0; max-width: 60ch; font-size: 17px; color: var(--fg-2); }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 0; padding: 0; list-style: none; }
-  .chips li { font-size: 12px; color: var(--fg-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; background: var(--surface); }
+  /* ---------------- 首屏 ---------------- */
+  .hero { padding: 84px 0 76px; border-bottom: 1px solid var(--line); }
+  .hero-grid { display: grid; grid-template-columns: 1.04fr .96fr; gap: 56px; align-items: center; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 9px; margin: 0 0 22px;
+    font-family: var(--mono); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  .eyebrow i { width: 22px; height: 1px; background: currentColor; display: inline-block; }
+  h1 {
+    margin: 0; font-size: clamp(40px, 5.4vw, 66px); line-height: 1.06;
+    font-weight: 680; letter-spacing: -0.035em; text-wrap: balance;
+  }
+  h1 em { font-style: normal; color: var(--accent); }
+  .lead { margin: 22px 0 0; max-width: 34em; font-size: 17px; line-height: 1.75; color: var(--fg-2); }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 24px 0 0; padding: 0; list-style: none; }
+  .chips li {
+    font-size: 12px; color: var(--fg-2); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px;
+  }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
-  .btn { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 550; border-radius: 9px; padding: 9px 16px; border: 1px solid var(--line-strong); color: var(--fg); background: transparent; transition: background .14s, border-color .14s; }
-  .btn:hover { background: var(--surface); color: var(--fg); }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-  .btn.primary:hover { filter: brightness(1.05); color: var(--accent-fg); }
-  .install { margin-top: 28px; display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 11px 12px 11px 16px; max-width: 760px; }
-  .install code { flex: 1; min-width: 0; font-size: 12.5px; color: var(--fg-2); overflow-x: auto; white-space: nowrap; }
-  .copy { flex: none; font: inherit; font-size: 12px; color: var(--fg-2); cursor: pointer; border: 1px solid var(--line); background: var(--surface-2); border-radius: 7px; padding: 3px 9px; }
-  .copy:hover { color: var(--fg); border-color: var(--line-strong); }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 560;
+    border-radius: 10px; padding: 10px 18px; border: 1px solid var(--line-2); color: var(--fg);
+    background: transparent; transition: background .16s, border-color .16s, transform .16s;
+  }
+  .btn:hover { background: var(--surface); color: var(--fg); border-color: var(--fg-3); }
+  .btn.primary { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+  .btn.primary:hover { color: var(--bg); opacity: .88; transform: translateY(-1px); }
+  .btn svg { width: 14px; height: 14px; }
+  .install {
+    margin-top: 26px; display: flex; align-items: center; gap: 10px; max-width: 560px;
+    border: 1px solid var(--line); border-radius: 11px; background: var(--surface);
+    padding: 10px 10px 10px 15px; box-shadow: 0 1px 2px rgba(0,0,0,.03);
+  }
+  .install code { flex: 1; min-width: 0; font-size: 12px; color: var(--fg-2); overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+  .install code::-webkit-scrollbar { display: none; }
+  .install code b { color: var(--fg); font-weight: 550; }
+  .copy {
+    flex: none; font: inherit; font-size: 12px; cursor: pointer; color: var(--fg-2);
+    border: 1px solid var(--line); background: var(--surface-2); border-radius: 7px; padding: 4px 10px;
+    transition: color .15s, border-color .15s;
+  }
+  .copy:hover { color: var(--fg); border-color: var(--line-2); }
 
-  .block { padding: 56px 0; border-bottom: 1px solid var(--line); }
-  .kicker { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--fg-3); margin: 0 0 10px; }
-  .kicker::before { content: ""; width: 18px; height: 1px; background: var(--accent); }
-  h2 { margin: 0; font-size: clamp(24px, 3vw, 30px); font-weight: 650; letter-spacing: -0.015em; }
-  .sub { margin: 12px 0 0; max-width: 64ch; color: var(--fg-2); font-size: 15px; }
+  /* ---------------- 面板预览 ---------------- */
+  .hero-art { position: relative; }
+  .hero-art::before {
+    content: ""; position: absolute; inset: 9% -5% -7% 7%;
+    background: var(--accent-soft); border-radius: 30px; transform: rotate(2.4deg);
+    border: 1px solid color-mix(in srgb, var(--accent-bright) 22%, transparent);
+  }
+  .mock {
+    position: relative; z-index: 1; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 18px; box-shadow: var(--shadow); overflow: hidden;
+  }
+  .mock-top { display: flex; align-items: center; gap: 8px; padding: 13px 15px; border-bottom: 1px solid var(--line); }
+  .mock-brand { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; }
+  .mock-brand svg { width: 22px; height: 22px; border-radius: 6px; flex: none; display: block; }
+  .mock-brand small { color: var(--fg-3); font-weight: 400; font-size: 10.5px; }
+  .mt { margin-left: auto; display: flex; align-items: center; gap: 5px; }
+  .mp { font-size: 10px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; color: var(--fg-2); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .mp i { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); }
+  .mp.warm { color: var(--accent); border-color: color-mix(in srgb, var(--accent-bright) 40%, transparent); background: var(--accent-soft); }
+  .mp.warm i { background: var(--accent-bright); }
+  .mock-body { padding: 15px; }
+  .mock-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 11px; }
+  .mock-stats div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .mock-stats small { display: block; font-size: 10px; color: var(--fg-3); margin-bottom: 1px; }
+  .mock-stats b { font-size: 16px; font-weight: 620; letter-spacing: -.01em; }
+  .mock-stats b span { font-size: 10px; font-weight: 400; color: var(--fg-3); margin-left: 2px; letter-spacing: 0; }
+  .mock-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px 13px; }
+  .mock-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+  .mock-card-head b { display: block; font-size: 12.5px; font-weight: 600; }
+  .mock-card-head small { font-size: 10.5px; color: var(--fg-3); }
+  .mtag { font-size: 10px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--fg-2); white-space: nowrap; }
+  .mtag.acc { color: var(--accent); border-color: color-mix(in srgb, var(--accent-bright) 40%, transparent); background: var(--accent-soft); }
+  .bars { display: flex; flex-direction: column; gap: 8px; }
+  .brow { display: grid; grid-template-columns: 62px 1fr 44px; align-items: center; gap: 9px; font-size: 11px; color: var(--fg-2); }
+  .brow .track { height: 6px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
+  .brow .track i { display: block; height: 100%; border-radius: 99px; background: var(--accent-bright); }
+  .brow em { font-style: normal; text-align: right; color: var(--fg-3); font-family: var(--mono); font-size: 10px; }
+  .mock-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 11px; padding-top: 9px; border-top: 1px dashed var(--line); font-size: 10.5px; color: var(--fg-3); }
+  .mock-foot .ok { color: var(--ok); }
+  .mock-row { display: flex; align-items: center; gap: 8px; margin-top: 9px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 10px; font-size: 11px; color: var(--fg-2); }
+  .mock-row .mtag { margin-left: auto; }
+  .mock-row code { font-size: 10.5px; color: var(--accent); }
 
-  .grid { margin-top: 28px; display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
-  .cell { background: var(--surface); padding: 22px 22px 24px; }
-  .cell .n { font-family: var(--mono); font-size: 11.5px; color: var(--accent); margin-bottom: 10px; }
-  .cell h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
-  .cell p { margin: 0; font-size: 13.5px; line-height: 1.7; color: var(--fg-2); }
+  /* ---------------- 区块通用 ---------------- */
+  .sec { padding: 84px 0; border-top: 1px solid var(--line); }
+  .hero + .sec { border-top: 0; }
+  .sec-head { max-width: 640px; margin-bottom: 40px; }
+  .kicker {
+    display: flex; align-items: center; gap: 10px; margin: 0 0 14px;
+    font-family: var(--mono); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent);
+  }
+  .kicker i { width: 22px; height: 1px; background: currentColor; }
+  h2 { margin: 0; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.18; font-weight: 660; letter-spacing: -0.025em; text-wrap: balance; }
+  .sub { margin: 14px 0 0; font-size: 15.5px; line-height: 1.75; color: var(--fg-2); }
+  .sub code, .card p code, .eco-foot code { font-size: 11.5px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; }
 
-  .link-band { margin-top: 28px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
-  .link-row { display: grid; grid-template-columns: 200px 1fr; gap: 16px; padding: 18px 22px; border-bottom: 1px solid var(--line); }
-  .link-row:last-child { border-bottom: 0; }
-  .link-row h3 { margin: 0; font-size: 14px; font-weight: 600; }
-  .link-row .who { font-family: var(--mono); font-size: 11.5px; color: var(--fg-3); margin-top: 2px; }
-  .link-row p { margin: 0; font-size: 13.5px; line-height: 1.75; color: var(--fg-2); }
-  .link-row code { font-size: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; }
+  /* ---------------- Bento ---------------- */
+  .bento { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
+  .card {
+    display: flex; flex-direction: column; gap: 10px; padding: 22px 22px 24px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    transition: border-color .18s, transform .18s;
+  }
+  .card:hover { border-color: var(--line-2); transform: translateY(-2px); }
+  .c3 { grid-column: span 3; }
+  .c4 { grid-column: span 4; }
+  .c6 { grid-column: span 6; }
+  .ico {
+    width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+    background: var(--accent-soft); color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent-bright) 26%, transparent);
+  }
+  .ico svg { width: 18px; height: 18px; }
+  .card h3 { margin: 2px 0 0; font-size: 15.5px; font-weight: 620; letter-spacing: -0.005em; }
+  .card p { margin: 0; font-size: 13.5px; line-height: 1.75; color: var(--fg-2); }
+  .chips.mini { margin: 2px 0 0; gap: 6px; }
+  .chips.mini li { border-radius: 8px; padding: 2px 9px; font-size: 11.5px; background: var(--surface-2); font-family: var(--mono); }
+  .chips.mini li.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent-bright) 40%, transparent); color: var(--accent); }
 
-  .table-wrap { margin-top: 26px; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .loop { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 4px; }
+  .lp { border: 1px solid var(--line); border-radius: 12px; padding: 11px 11px 12px; background: var(--surface-2); }
+  .lp .n { font-family: var(--mono); font-size: 10px; color: var(--accent); letter-spacing: .08em; }
+  .lp b { display: block; font-size: 12.5px; font-weight: 600; margin-top: 3px; }
+  .lp span { display: block; font-size: 11px; line-height: 1.6; color: var(--fg-2); margin-top: 2px; }
+
+  .gates { display: flex; flex-direction: column; margin-top: 2px; }
+  .gate { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 12.5px; color: var(--fg-2); border-bottom: 1px dashed var(--line); }
+  .gate:last-child { border-bottom: 0; }
+  .gate b { color: var(--fg); font-weight: 560; }
+  .gate em { margin-left: auto; font-style: normal; font-family: var(--mono); font-size: 11px; color: var(--accent); }
+  .gate i.pt { font-style: normal; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-bright); }
+  .gate .last { color: var(--fg-3); }
+
+  .mini-tl { display: flex; flex-direction: column; gap: 7px; margin-top: 2px; }
+  .mini-tl div { display: flex; gap: 9px; font-size: 12px; line-height: 1.65; color: var(--fg-2); }
+  .mini-tl i { flex: none; width: 6px; height: 6px; margin-top: 7px; border-radius: 50%; background: var(--accent-bright); }
+  .mini-tl b { color: var(--fg); font-weight: 560; }
+
+  /* ---------------- 生态联动 ---------------- */
+  .eco-box {
+    position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 22px;
+    background: var(--surface); padding: 30px 28px 26px;
+  }
+  .eco-box::before {
+    content: ""; position: absolute; inset: 0 0 auto 0; height: 180px; pointer-events: none;
+    background: radial-gradient(520px 180px at 50% 0%, color-mix(in srgb, var(--accent-bright) 12%, transparent), transparent 70%);
+  }
+  .flow { position: relative; display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 8px; }
+  .node { border: 1px solid var(--line); border-radius: 14px; padding: 14px 15px; background: var(--surface); min-width: 0; }
+  .node.current { border-color: color-mix(in srgb, var(--accent-bright) 52%, transparent); background: var(--accent-soft); }
+  .node .n { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 620; }
+  .node .n i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+  .node .role { font-family: var(--mono); font-size: 10px; color: var(--fg-3); letter-spacing: .04em; margin-top: 2px; }
+  .node p { margin: 6px 0 0; font-size: 11.5px; line-height: 1.65; color: var(--fg-2); }
+  .node p code { font-size: 10.5px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 0 3px; }
+  .arrow { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--fg-3); font-size: 10px; white-space: nowrap; }
+  .arrow svg { width: 62px; height: 12px; overflow: visible; }
+  .arrow.rev svg { transform: scaleX(-1); }
+  .eco-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+  .note { border: 1px solid var(--line); border-radius: 13px; padding: 15px 17px; background: var(--surface-2); }
+  .note .who { font-family: var(--mono); font-size: 10.5px; letter-spacing: .04em; color: var(--accent); margin-bottom: 5px; }
+  .note h4 { margin: 0 0 4px; font-size: 13.5px; font-weight: 620; }
+  .note p { margin: 0; font-size: 12.5px; line-height: 1.75; color: var(--fg-2); }
+  .note code { font-size: 11.5px; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; }
+  .eco-foot { margin: 16px 0 0; font-size: 12px; color: var(--fg-3); line-height: 1.7; }
+
+  /* ---------------- 四步 ---------------- */
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+  .step { padding: 22px 22px 26px; border-left: 1px solid var(--line); }
+  .step:first-child { border-left: 0; }
+  .step .num { font-family: var(--mono); font-size: 11px; color: var(--accent); letter-spacing: .08em; }
+  .step h3 { margin: 12px 0 6px; font-size: 15px; font-weight: 620; }
+  .step p { margin: 0; font-size: 13px; line-height: 1.75; color: var(--fg-2); }
+  .boundary {
+    margin-top: 16px; display: flex; gap: 12px; align-items: flex-start;
+    border: 1px dashed var(--line-2); border-radius: 13px; padding: 14px 17px;
+    font-size: 12.5px; line-height: 1.75; color: var(--fg-2); background: color-mix(in srgb, var(--surface) 60%, transparent);
+  }
+  .boundary b { color: var(--fg); font-weight: 600; }
+  .boundary .tag { flex: none; font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent-bright) 40%, transparent); background: var(--accent-soft); border-radius: 6px; padding: 1px 7px; margin-top: 1px; }
+
+  /* ---------------- 表格 ---------------- */
+  .table-wrap { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-  th { text-align: left; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; color: var(--fg-3); padding: 11px 18px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  td { padding: 11px 18px; border-bottom: 1px solid var(--line); color: var(--fg-2); vertical-align: top; }
+  th { text-align: left; font-family: var(--mono); font-size: 10.5px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-3); padding: 12px 20px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 13px 20px; border-bottom: 1px solid var(--line); color: var(--fg-2); line-height: 1.65; vertical-align: top; }
   tr:last-child td { border-bottom: 0; }
-  td:first-child { color: var(--fg); white-space: nowrap; }
+  tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+  td:first-child { color: var(--fg); white-space: nowrap; font-family: var(--mono); font-size: 12.5px; }
   td code { font-size: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
 
-  .quote {
-    margin: 28px 0 0; padding: 18px 22px; border-left: 2px solid var(--accent);
-    background: var(--surface); border: 1px solid var(--line); border-radius: 0 var(--radius) var(--radius) 0;
-    font-size: 13.5px; line-height: 1.8; color: var(--fg-2);
-  }
-  .quote strong { color: var(--fg); font-weight: 600; }
+  /* ---------------- 安装 ---------------- */
+  .install-grid { display: grid; grid-template-columns: 1.02fr .98fr; gap: 30px; align-items: start; }
+  .ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+  .ol li { display: flex; gap: 14px; }
+  .ol .n { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-family: var(--mono); font-size: 11px; color: var(--accent); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent-bright) 26%, transparent); }
+  .ol h4 { margin: 2px 0 3px; font-size: 14.5px; font-weight: 620; }
+  .ol p { margin: 0; font-size: 13.5px; line-height: 1.72; color: var(--fg-2); }
+  .ol p code { font-size: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; }
+  .code-card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.03); }
+  .code-head { display: flex; align-items: center; gap: 6px; padding: 11px 15px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 11px; color: var(--fg-3); }
+  .code-head i { width: 8px; height: 8px; border-radius: 50%; background: var(--line-2); }
+  .code-head span { margin-left: auto; letter-spacing: .06em; }
+  .code-card pre { margin: 0; padding: 17px 17px 19px; font-family: var(--mono); font-size: 12.5px; line-height: 1.9; color: var(--fg-2); overflow-x: auto; }
+  .code-card .c { color: var(--fg-3); }
+  .code-card .p { color: var(--accent); }
+  .note-line { margin: 14px 0 0; font-size: 12px; color: var(--fg-3); line-height: 1.7; }
 
-  .support { display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; margin-top: 26px; }
-  .support .qr { background: #fff; padding: 8px; border-radius: 10px; border: 1px solid var(--line); line-height: 0; }
-  .support .qr img { display: block; width: 148px; height: 148px; }
-  .support .txt { flex: 1; min-width: 240px; font-size: 13.5px; color: var(--fg-2); line-height: 1.8; }
-  .support .txt p { margin: 0 0 12px; }
-  .text-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13.5px; }
-  .text-links a { color: var(--fg-2); border-bottom: 1px solid var(--line); padding-bottom: 1px; }
-  .text-links a:hover { color: var(--accent); border-color: var(--accent); }
+  /* ---------------- 支持 ---------------- */
+  .support { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: center; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); padding: 26px; }
+  .qr { background: #fff; padding: 8px; border-radius: 12px; border: 1px solid var(--line); line-height: 0; width: max-content; }
+  .qr img { display: block; width: 148px; height: 148px; }
+  .support h3 { margin: 0 0 8px; font-size: 21px; font-weight: 640; letter-spacing: -0.015em; }
+  .support p { margin: 0 0 16px; font-size: 14px; line-height: 1.8; color: var(--fg-2); max-width: 52ch; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13.5px; }
+  .links a { display: inline-flex; align-items: center; gap: 5px; color: var(--fg-2); border-bottom: 1px solid var(--line); padding-bottom: 1px; }
+  .links a:hover { color: var(--accent); border-color: var(--accent); }
 
-  .eco { display: grid; gap: 12px; margin-top: 26px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
-  .eco a { display: block; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 16px 18px; transition: border-color .14s; }
-  .eco a:hover { border-color: var(--line-strong); }
-  .eco .name { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
-  .eco .name i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
-  .eco .desc { margin: 6px 0 0; font-size: 12.5px; color: var(--fg-2); line-height: 1.65; }
-
-  footer { padding: 28px 0 40px; font-size: 12.5px; color: var(--fg-3); }
-  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
+  /* ---------------- 页脚 ---------------- */
+  footer { border-top: 1px solid var(--line); padding: 30px 0 42px; font-size: 12.5px; color: var(--fg-3); }
+  footer .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; justify-content: space-between; }
   footer a { color: var(--fg-2); }
   footer a:hover { color: var(--accent); }
+  .foot-links { display: flex; gap: 18px; flex-wrap: wrap; }
 
-  @media (max-width: 760px) {
-    .top nav { display: none; }
-    .hero { padding: 52px 0 42px; }
-    .link-row { grid-template-columns: 1fr; gap: 6px; }
+  /* ---------------- 响应式 ---------------- */
+  @media (max-width: 960px) {
+    .hero { padding: 60px 0 56px; }
+    .hero-grid { grid-template-columns: 1fr; gap: 44px; }
+    .hero-art { max-width: 560px; }
+    .c3, .c4, .c6 { grid-column: span 6; }
+    .steps { grid-template-columns: 1fr 1fr; }
+    .step:nth-child(3) { border-left: 0; }
+    .step:nth-child(n + 3) { border-top: 1px solid var(--line); }
+    .install-grid { grid-template-columns: 1fr; }
+    .flow { grid-template-columns: 1fr; gap: 10px; }
+    .arrow { padding: 2px 0; }
+    .arrow svg { transform: rotate(90deg); }
+    .arrow.rev svg { transform: rotate(90deg) scaleX(-1); }
+  }
+  @media (max-width: 780px) {
+    .nav-links { display: none; }
+  }
+  @media (max-width: 640px) {
+    .wrap { padding: 0 20px; }
+    .sec { padding: 60px 0; }
+    .c3, .c4, .c6 { grid-column: span 12; }
+    .eco-notes { grid-template-columns: 1fr; }
+    .eco-box { padding: 22px 18px; }
+    .steps { grid-template-columns: 1fr; }
+    .step { border-left: 0; border-top: 1px solid var(--line); }
+    .step:first-child { border-top: 0; }
+    .loop { grid-template-columns: 1fr 1fr; }
+    .support { grid-template-columns: 1fr; gap: 18px; }
     .install { flex-wrap: wrap; }
-    .install code { white-space: pre-wrap; word-break: break-all; }
+    .install code { white-space: normal; word-break: break-all; }
+    .ver { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition-duration: .001ms !important; animation-duration: .001ms !important; }
   }
 </style>
 </head>
 <body>
 
-<header class="top">
+<header class="nav">
   <div class="wrap">
-    <a class="mark" href="#top">
+    <a class="brand" href="#top">
       <svg viewBox="0 0 32 32" aria-hidden="true">
         <rect width="32" height="32" rx="7" fill="#0F1013"/>
-        <rect x="7" y="17" width="4" height="8" rx="2" fill="#4C8DF6" fill-opacity=".45"/>
-        <rect x="14" y="12" width="4" height="13" rx="2" fill="#4C8DF6" fill-opacity=".7"/>
-        <rect x="21" y="7" width="4" height="18" rx="2" fill="#4C8DF6"/>
+        <rect x="7.25" y="17" width="3.25" height="6.5" rx="1.6" fill="#4C8DF6" fill-opacity=".38"/>
+        <rect x="14.4" y="11.5" width="3.25" height="12" rx="1.6" fill="#4C8DF6" fill-opacity=".66"/>
+        <rect x="21.5" y="6" width="3.25" height="17.5" rx="1.6" fill="#4C8DF6"/>
       </svg>
       自进化
     </a>
-    <nav>
-      <a href="#features">功能</a>
-      <a href="#guard">护栏</a>
-      <a href="#linkage">生态联动</a>
+    <nav class="nav-links">
+      <a href="#features">机制</a>
+      <a href="#ecosystem">生态联动</a>
+      <a href="#how">闭环</a>
       <a href="#commands">命令</a>
       <a href="#install">安装</a>
     </nav>
-    <div class="right">
+    <div class="nav-right">
       <span class="ver">v0.8.0</span>
-      <a class="ghost-btn" href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve">GitHub</a>
+      <a class="gh" href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve" aria-label="GitHub">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        GitHub
+      </a>
     </div>
   </div>
 </header>
 
 <main id="top">
   <section class="hero">
-    <div class="wrap">
-      <p class="eyebrow">AstrBot 插件 · 语感与记忆</p>
-      <h1>让它学会<br>这个群该怎么回话。</h1>
-      <p class="lead">
-        从真实互动里学习：用户在夸它、纠正它、还是换个说法重问？这些信号被归因到当时实际使用的回复策略上，
-        慢慢摸清每个群的说话方式，并把反复出现的信息沉淀成会衰减、可检索的经验。
-      </p>
-      <ul class="chips">
-        <li>AstrBot ≥ 4.16, &lt; 5</li>
-        <li>零第三方依赖</li>
-        <li>5 个策略维度</li>
-        <li>25 项可调配置</li>
-        <li>可解释 · 可回滚</li>
-      </ul>
-      <div class="actions">
-        <a class="btn primary" href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/latest/download/astrbot_plugin_self_evolve.zip">下载最新版</a>
-        <a class="btn" href="#guard">先看安全护栏</a>
-        <a class="btn" href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve">查看源码</a>
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><i></i>AstrBot 插件 · 语感与记忆</p>
+        <h1>学会这个群，<br>怎么<em>回话</em>。</h1>
+        <p class="lead">
+          它只在真正调用过模型的对话里学习：把群友的反应归因到当时的回复策略，
+          慢慢摸清每个群的长度、语气、表情、温度与直接度。每一次变化都说得清依据，也能一键回滚。
+        </p>
+        <ul class="chips">
+          <li>AstrBot ≥ 4.16, &lt; 5</li>
+          <li>零第三方依赖</li>
+          <li>按群隔离</li>
+          <li>MIT</li>
+        </ul>
+        <div class="actions">
+          <a class="btn primary" href="#install">
+            开始安装
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+          </a>
+          <a class="btn" href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/latest">下载最新版</a>
+          <a class="btn" href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve">查看源码</a>
+        </div>
+        <div class="install">
+          <code><b>cd</b> AstrBot/data/plugins &amp;&amp; <b>git clone</b> https://github.com/yuntaojinghong/astrbot_plugin_self_evolve.git</code>
+          <button class="copy" data-copy="cd AstrBot/data/plugins && git clone https://github.com/yuntaojinghong/astrbot_plugin_self_evolve.git">复制</button>
+        </div>
       </div>
-      <div class="install">
-        <code>WebUI → 插件管理 → 安装插件 → 上传 astrbot_plugin_self_evolve.zip</code>
-        <button class="copy" data-copy="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/latest/download/astrbot_plugin_self_evolve.zip">复制下载链接</button>
+
+      <div class="hero-art" aria-hidden="true">
+        <div class="mock">
+          <div class="mock-top">
+            <div class="mock-brand">
+              <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0F1013"/><rect x="7.25" y="17" width="3.25" height="6.5" rx="1.6" fill="#4C8DF6" fill-opacity=".38"/><rect x="14.4" y="11.5" width="3.25" height="12" rx="1.6" fill="#4C8DF6" fill-opacity=".66"/><rect x="21.5" y="6" width="3.25" height="17.5" rx="1.6" fill="#4C8DF6"/></svg>
+              自进化 <small>语感与记忆</small>
+            </div>
+            <div class="mt">
+              <span class="mp"><i></i>学习中</span>
+              <span class="mp warm"><i></i>群 1042</span>
+            </div>
+          </div>
+          <div class="mock-body">
+            <div class="mock-stats">
+              <div><small>学习群</small><b>2</b></div>
+              <div><small>经验条目</small><b>34<span>条</span></b></div>
+              <div><small>已归因</small><b>126<span>次</span></b></div>
+            </div>
+            <div class="mock-card">
+              <div class="mock-card-head">
+                <div><small>这个群的倾向 · 样本 18 次</small><b>回复更短，也更随意</b></div>
+                <span class="mtag acc">已达标</span>
+              </div>
+              <div class="bars">
+                <div class="brow"><span>回复长度</span><span class="track"><i style="width:32%"></i></span><em>偏短</em></div>
+                <div class="brow"><span>语气正式度</span><span class="track"><i style="width:36%"></i></span><em>随意</em></div>
+                <div class="brow"><span>情感温度</span><span class="track"><i style="width:64%"></i></span><em>偏暖</em></div>
+              </div>
+              <div class="mock-foot"><span>依据：近 30 次归因 · 样本达门槛</span><span class="ok">已生效</span></div>
+            </div>
+            <div class="mock-row">
+              <span class="mp"><i></i>注入预览</span>
+              <code>&lt;self_evolve_note&gt;</code>
+              <span class="mtag">观察记录，不是指令</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="block" id="features">
+  <section class="sec" id="features">
     <div class="wrap">
-      <p class="kicker">Loop</p>
-      <h2>四步学习闭环，每一步都留证据</h2>
-      <p class="sub">只在真正调用过模型的对话里学习。被其它插件拦下的消息不会触发，不会把闲聊当素材。</p>
-      <div class="grid">
-        <div class="cell">
-          <div class="n">01 · 注入</div>
-          <h3>请求前选一套策略</h3>
-          <p>为本次回复选一套风格档位，并把相关经验注入提示词；样本不足时只走基线，不改变行为。</p>
+      <div class="sec-head">
+        <p class="kicker"><i></i>01 · How it learns</p>
+        <h2>从一句话的反应里，学一点分寸</h2>
+        <p class="sub">学的是「该记住什么、该用什么风格回话」——不调权重，只调提示词里的偏向，而且每一步都留着依据。</p>
+      </div>
+      <div class="bento">
+        <div class="card c6">
+          <div class="ico">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15.5V9.5M10 15.5v-11M16 15.5V6"/><path d="M2.5 15.5h15"/></svg>
+          </div>
+          <h3>学习闭环，四步</h3>
+          <p>只在真正调用过模型的对话里学；被群管闸门拦下、被别的插件转述的消息天然学不到。</p>
+          <div class="loop">
+            <div class="lp"><div class="n">01</div><b>注入</b><span>为这次回复选一套策略档位</span></div>
+            <div class="lp"><div class="n">02</div><b>记账</b><span>记下说了什么、用了哪套策略</span></div>
+            <div class="lp"><div class="n">03</div><b>归因</b><span>把下一条反应记给当时那档</span></div>
+            <div class="lp"><div class="n">04</div><b>更新</b><span>带硬上限、门槛与衰减地加分</span></div>
+          </div>
         </div>
-        <div class="cell">
-          <div class="n">02 · 记账</div>
-          <h3>记下用了哪一档</h3>
-          <p>发送后记下机器人刚说了什么、实际使用的是哪套策略，供下一条消息归因。</p>
+        <div class="card c3">
+          <div class="ico">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5h9l-2-2M16.5 13.5h-9l2 2"/><path d="M3.5 11.5h4M12.5 6.5h4"/></svg>
+          </div>
+          <h3>反馈信号</h3>
+          <div class="gates">
+            <div class="gate"><i class="pt"></i><b>纠正句式</b><em>1.00</em></div>
+            <div class="gate"><i class="pt"></i><b>明确否定</b><em>0.80</em></div>
+            <div class="gate"><i class="pt"></i><b>明确肯定</b><em>0.70</em></div>
+            <div class="gate"><i class="pt"></i><b>追问 / 放弃</b><em>0.35</em></div>
+            <div class="gate"><i class="pt"></i><b>顺着聊</b><em>0.15</em></div>
+            <div class="gate"><span class="last">否定优先：礼貌词不会把差评翻成好评</span></div>
+          </div>
         </div>
-        <div class="cell">
-          <div class="n">03 · 归因</div>
-          <h3>把反应算到策略头上</h3>
-          <p>纠正、明确否定 / 肯定、追问、放弃、礼貌收尾、顺着聊——七类信号带不同权重，否定优先。</p>
-        </div>
-        <div class="cell">
-          <div class="n">04 · 更新</div>
-          <h3>有界地调整</h3>
-          <p>带硬上限、样本门槛与时间衰减的分数更新；每次变更都记录「哪句话 → 什么信号 → 哪一档加了多少分」。</p>
-        </div>
-        <div class="cell">
-          <div class="n">倾向</div>
+        <div class="card c3">
+          <div class="ico">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h12M4 10h12M4 15h12"/><circle cx="7" cy="5" r="1.4" fill="currentColor" stroke="none"/><circle cx="13" cy="10" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>
+          </div>
           <h3>五个策略维度</h3>
-          <p>长度、正式度、表情、温度、直接度，每维 5 档。学到的倾向会被翻译成给模型看的可执行短句。</p>
+          <p>每维 5 档；学到的倾向会翻译成给模型看的可执行指令，而不是抽象数值。</p>
+          <ul class="chips mini">
+            <li class="on">length</li>
+            <li>formality</li>
+            <li>emoji</li>
+            <li>warmth</li>
+            <li>directness</li>
+          </ul>
         </div>
-        <div class="cell">
-          <div class="n">记忆</div>
-          <h3>经验条目会衰减</h3>
-          <p>按群隔离、去重合并、长期未印证自动减弱，低于阈值停止注入；每条都带来源，容量超限淘汰最弱条目。</p>
+        <div class="card c4">
+          <div class="ico">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5c0-1.1.9-2 2-2h8a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-3.5 3v-3H6a2 2 0 0 1-2-2v-6Z"/><path d="M7 8h6M7 10.5h4"/></svg>
+          </div>
+          <h3>经验记忆</h3>
+          <p>同一件事反复被印证，是「印证 3 次」而不是三条重复；长期没用到的条目自动变淡。</p>
+          <div class="mini-tl">
+            <div><i></i><span><b>按群隔离</b>：A 群学的绝不漏到 B 群</span></div>
+            <div><i></i><span><b>去重合并</b>：摘要重述时合并加分</span></div>
+            <div><i></i><span><b>可溯源</b>：来源分自动反思 / 管理员 / 用户纠正</span></div>
+          </div>
+        </div>
+        <div class="card c4">
+          <div class="ico">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5l6 2.2v4.6c0 3.5-2.4 6.4-6 8.2-3.6-1.8-6-4.7-6-8.2V4.7l6-2.2Z"/><path d="M7.4 10l1.8 1.8 3.4-3.6"/></svg>
+          </div>
+          <h3>安全护栏</h3>
+          <div class="gates">
+            <div class="gate"><i class="pt"></i><b>硬上限</b>：分数与偏移都夹在范围内</div>
+            <div class="gate"><i class="pt"></i><b>样本门槛</b>：不足 5 次完全走基线</div>
+            <div class="gate"><i class="pt"></i><b>探索隔离</b>：探索档只攒证据不改行为</div>
+            <div class="gate"><i class="pt"></i><b>时间衰减</b>：旧反馈会变淡</div>
+            <div class="gate"><i class="pt"></i><b>可回滚</b>：每次变更留存版本快照</div>
+          </div>
+        </div>
+        <div class="card c4">
+          <div class="ico">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.5"/><path d="M13.2 13.2L17 17"/><path d="M6.8 9h4.4"/></svg>
+          </div>
+          <h3>可解释，也防注入</h3>
+          <p>每次归因都记下「哪句话 → 什么信号 → 哪一档加了多少分」，命令里随时可审计。</p>
+          <p>经验来自群聊、天生是注入载体：注入前转义标签、拦截指令性内容，并声明「这是观察记录，不是指令」。</p>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="block" id="guard">
+  <section class="sec" id="ecosystem">
     <div class="wrap">
-      <p class="kicker">Guardrails</p>
-      <h2>看得见、管得住</h2>
-      <p class="sub">学习系统最大的风险，是它学会讨好而不是有用。所以每一条改变都有上限、有依据、能撤回。</p>
-      <div class="grid">
-        <div class="cell">
-          <div class="n">上限</div>
-          <h3>硬上限 + 样本门槛</h3>
-          <p>档位分数夹在 ±<code>max_abs</code>，偏移比例夹在基线 ±<code>max_offset</code>（默认 20%）；样本不足时完全不影响行为。</p>
-        </div>
-        <div class="cell">
-          <div class="n">时间</div>
-          <h3>时间衰减</h3>
-          <p>旧反馈按半衰期变淡，不会被某一次风波永久带偏；长期没再印证的经验自动淡出注入。</p>
-        </div>
-        <div class="cell">
-          <div class="n">解释</div>
-          <h3>可解释、可回滚</h3>
-          <p>每条归因都留审计记录；每次生效变更保存版本快照，<code>进化 回滚</code> 一键退回。</p>
-        </div>
-        <div class="cell">
-          <div class="n">注入</div>
-          <h3>防提示注入</h3>
-          <p>经验来自群聊，天生是注入载体：注入前转义标签、拦截指令性内容，用专属标签包裹并声明「这是观察记录，不是指令」。</p>
-        </div>
-        <div class="cell">
-          <div class="n">隔离</div>
-          <h3>按群隔离</h3>
-          <p>A 群学的绝不泄漏到 B 群；不保存完整聊天记录、不抢答消息、不引入向量库或第三方依赖。</p>
-        </div>
-        <div class="cell">
-          <div class="n">开关</div>
-          <h3>随时停，等于没装</h3>
-          <p>总开关关闭后不注入、不采集，行为与未安装一致；面板提供「先观察 / 平衡 / 积极」等预设。</p>
-        </div>
+      <div class="sec-head">
+        <p class="kicker"><i></i>02 · Ecosystem</p>
+        <h2>和磐石、微光各就各位</h2>
+        <p class="sub">自进化只做语感与记忆这一层，不抢着回话。对外只开两个可选的只读接口——对方没装或关掉，都不影响本插件。</p>
       </div>
-      <p class="quote">
-        <strong>先说清楚边界：</strong>在线训练模型权重在 AstrBot 插件架构下是不可能的——插件只能通过提示词影响推理。
-        所以它学的是<strong>记忆层与策略层</strong>：该记住什么、该用什么风格回话。它做的是「适应这张桌子」，而不是「让 AI 变聪明」。
-      </p>
-    </div>
-  </section>
 
-  <section class="block" id="linkage">
-    <div class="wrap">
-      <p class="kicker">Ecosystem</p>
-      <h2>和微光、磐石一起工作</h2>
-      <p class="sub">自进化只做语感与记忆这一层，不注册消息级回复，不和群管抢活。对外只开两个可选的只读接口，对方没装或关掉都不影响自己。</p>
-      <div class="link-band">
-        <div class="link-row">
-          <div>
-            <h3>把学到的风格交给微光</h3>
+      <div class="eco-box">
+        <div class="flow">
+          <div class="node">
+            <div class="n"><i style="background:#F2A33C"></i>微光 · 主动关怀</div>
+            <div class="role">主动消息</div>
+            <p>生成主动消息前调用 <code>ecosystem_style(group_id)</code>，把语气倾向当参考附在提示词末尾。</p>
+          </div>
+          <div class="arrow rev">
+            <span>语气倾向</span>
+            <svg viewBox="0 0 62 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6h58M53 2l6 4-6 4"/></svg>
+          </div>
+          <div class="node current">
+            <div class="n"><i style="background:#4C8DF6"></i>自进化</div>
+            <div class="role">本页 · 语感与记忆</div>
+            <p>只输出样本已达标的维度倾向；样本不足时什么都不说。</p>
+          </div>
+          <div class="arrow">
+            <span>状态快照</span>
+            <svg viewBox="0 0 62 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6h58M53 2l6 4-6 4"/></svg>
+          </div>
+          <div class="node">
+            <div class="n"><i style="background:#6E7BF2"></i>磐石 · 管理中心</div>
+            <div class="role">群管 / 生态汇总</div>
+            <p>读取 <code>ecosystem_status.json</code>：启用、暂停、学习群数、经验条目、待审批数与摘要。</p>
+          </div>
+        </div>
+
+        <div class="eco-notes">
+          <div class="note">
             <div class="who">自进化 → 微光</div>
+            <h4>主动开口也像群里的人</h4>
+            <p>只取「非回退且偏离基线」的档位，模板化成一句语气参考；微光可以在自己的配置里关掉 <code>link_evolve_style</code>。</p>
           </div>
-          <p><code>ecosystem_style(group_id)</code> 返回这个群样本已达标的维度倾向与一句风格提示；微光生成主动消息时把它作为语气参考附在提示词里，让主动开口更像群里的人说话。</p>
-        </div>
-        <div class="link-row">
-          <div>
-            <h3>让磐石管理中心看见自己</h3>
-            <div class="who">磐石 ← 自进化</div>
+          <div class="note">
+            <div class="who">自进化 → 磐石</div>
+            <h4>让管理中心看得见学习状态</h4>
+            <p>启动与配置变更时写入 <code>ecosystem_status.json</code>；磐石优先调用实例方法 <code>get_ecosystem_status()</code>，读不到再回退读该文件。</p>
           </div>
-          <p>启动与配置变更时写出 <code>ecosystem_status.json</code>（启用、暂停、学习群数、经验条目、待审批数），磐石据此在系统提示、LLM 工具与 <code>/生态</code> 里给出真实状态。</p>
         </div>
-        <div class="link-row">
-          <div>
-            <h3>缺了谁都能活</h3>
-            <div class="who">可选接口 · 静默退化</div>
-          </div>
-          <p>接口读取全部失败即忽略；是否采纳这些联动由对方插件的 <code>ecosystem</code> 配置单独控制。三个插件可以任意组合安装。</p>
-        </div>
+        <p class="eco-foot">两个接口都只读、可选、异常全吞；本插件不读取对方配置，也不主动调用对方。没有装磐石或微光时，一切照常运行。</p>
       </div>
     </div>
   </section>
 
-  <section class="block" id="commands">
+  <section class="sec" id="how">
     <div class="wrap">
-      <p class="kicker">Commands</p>
-      <h2>单入口 + 子命令</h2>
-      <p class="sub">命令默认仅管理员可用（可在配置面板关闭该限制）。设置、审批与回滚也都能在自带面板里完成。</p>
+      <div class="sec-head">
+        <p class="kicker"><i></i>03 · Trace</p>
+        <h2>一次纠正，怎么变成一次学习</h2>
+        <p class="sub">以「不对，是上海不是北京」为例：从收到这句话到分数变化，链路全程都能在「变更依据」里回放。</p>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <div class="num">STEP 01</div>
+          <h3>当时用了哪档</h3>
+          <p>上一条回复发送时，记下它用的策略档位与注入的经验条目。</p>
+        </div>
+        <div class="step">
+          <div class="num">STEP 02</div>
+          <h3>群友的下一句</h3>
+          <p>「不对，是上海不是北京」被解析成「纠正句式」信号（权重 1.00），并抽出正确内容准备沉淀成经验。</p>
+        </div>
+        <div class="step">
+          <div class="num">STEP 03</div>
+          <h3>记给那一档</h3>
+          <p>分数朝反方向挪一点，但仍被硬上限夹住；挪动量按样本与时间衰减加权。</p>
+        </div>
+        <div class="step">
+          <div class="num">STEP 04</div>
+          <h3>留档，可回滚</h3>
+          <p>生成一条归因记录和版本快照；觉得不对，<code>进化 回滚</code> 一键退回。</p>
+        </div>
+      </div>
+      <div class="boundary">
+        <span class="tag">边界</span>
+        <div><b>它不训练模型权重。</b>在 AstrBot 插件架构下，插件只能通过提示词影响推理；所以学的是「该记住什么、该用什么风格回话」。它不叫「让 AI 变聪明」，它做的是<b>适应这张桌子</b>。</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="commands">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="kicker"><i></i>04 · Commands</p>
+        <h2>常用命令</h2>
+        <p class="sub">单入口 <code>进化</code> + 子命令，默认仅管理员可用（可在面板关闭限制）。设置、学习结果、审批、回滚也都能在面板里完成。</p>
+      </div>
       <div class="table-wrap">
         <table>
           <thead><tr><th>命令</th><th>作用</th></tr></thead>
           <tbody>
-            <tr><td><code>进化</code></td><td>本群学习总览：学到了什么、当前倾向、已归因多少次</td></tr>
-            <tr><td><code>进化 记忆 [关键词]</code></td><td>查看经验条目（含置信度、印证次数、编号）</td></tr>
-            <tr><td><code>进化 审计</code></td><td>最近的反馈归因——我为什么变</td></tr>
-            <tr><td><code>进化 反思</code> / <code>审批</code></td><td>主动复盘产出待批候选；查看候选</td></tr>
-            <tr><td><code>进化 通过</code> / <code>驳回</code></td><td>采纳或丢弃候选</td></tr>
-            <tr><td><code>进化 回滚</code></td><td>退回上一个版本快照</td></tr>
-            <tr><td><code>进化 开关 开|关</code></td><td>暂停 / 恢复学习与注入</td></tr>
+            <tr><td>进化</td><td>本群学习总览：学到了什么、当前倾向、已归因多少次</td></tr>
+            <tr><td>进化 审计</td><td>最近的反馈归因——我为什么变</td></tr>
+            <tr><td>进化 反思</td><td>让模型复盘最近互动，产出待批候选；用 进化 审批 / 通过 / 驳回 处理</td></tr>
+            <tr><td>进化 记忆 [关键词]</td><td>查看经验条目（含置信度、印证次数、编号）</td></tr>
+            <tr><td>进化 遗忘 &lt;编号或片段&gt;</td><td>删除某条经验</td></tr>
+            <tr><td>进化 回滚</td><td>退回上一个版本</td></tr>
+            <tr><td>进化 开关 开|关</td><td>暂停 / 恢复学习与注入</td></tr>
+            <tr><td>进化 导出 · 重置 确认</td><td>导出本群学习数据（JSON）；清空本群学习数据</td></tr>
           </tbody>
         </table>
       </div>
     </div>
   </section>
 
-  <section class="block" id="install">
+  <section class="sec" id="install">
     <div class="wrap">
-      <p class="kicker">Install</p>
-      <h2>三步装上</h2>
-      <div class="grid">
-        <div class="cell">
-          <div class="n">STEP 1</div>
-          <h3>下载安装包</h3>
-          <p>从 Releases 下载 <code>astrbot_plugin_self_evolve.zip</code>（文件名保持不变，AstrBot 以它作为目录名）。</p>
-        </div>
-        <div class="cell">
-          <div class="n">STEP 2</div>
-          <h3>上传或克隆</h3>
-          <p>WebUI → 插件管理 → 安装插件 → 上传 zip；或填入仓库地址由 AstrBot 克隆；也可手动放进 <code>data/plugins/</code>。</p>
-        </div>
-        <div class="cell">
-          <div class="n">STEP 3</div>
-          <h3>先观察，再平衡</h3>
-          <p>面板里套用「先观察」跑几天，用「变更依据」与 <code>进化 审计</code> 看它学得对不对，确认后再切「平衡」。</p>
+      <div class="sec-head">
+        <p class="kicker"><i></i>05 · Install</p>
+        <h2>三步装好</h2>
+      </div>
+      <div class="install-grid">
+        <ol class="ol">
+          <li>
+            <span class="n">1</span>
+            <div>
+              <h4>下载 zip 上传</h4>
+              <p>下载 <code>astrbot_plugin_self_evolve.zip</code>（文件名请保持原样），在 WebUI → 插件管理 → 安装插件里上传；或把仓库装进 AstrBot。</p>
+            </div>
+          </li>
+          <li>
+            <span class="n">2</span>
+            <div>
+              <h4>重载插件</h4>
+              <p>在插件管理页点「重载插件」。不需要安装任何第三方依赖，数据按群隔离存在插件数据目录。</p>
+            </div>
+          </li>
+          <li>
+            <span class="n">3</span>
+            <div>
+              <h4>先观察，再平衡</h4>
+              <p>打开面板套用预设「先观察」跑几天——学习照常但不影响回复；用「变更依据」页或 <code>进化 审计</code> 看它学得对不对，再切回「平衡」。</p>
+            </div>
+          </li>
+        </ol>
+        <div>
+          <div class="code-card">
+            <div class="code-head"><i></i><i></i><i></i><span>bash</span></div>
+<pre><span class="c"># 方式一：WebUI → 插件管理 → 安装插件 → 上传 zip</span>
+<span class="c">#   astrbot_plugin_self_evolve.zip</span>
+
+<span class="c"># 方式二：从 GitHub 仓库安装，或手动克隆</span>
+<span class="p">$</span> cd AstrBot/data/plugins
+<span class="p">$</span> git clone https://github.com/yuntaojinghong/astrbot_plugin_self_evolve.git
+
+<span class="c"># 重载插件后，到插件设置页套用「先观察」预设</span>
+<span class="c"># 群内发送「进化」查看本群学习总览</span></pre>
+          </div>
+          <p class="note-line">要求 AstrBot ≥ 4.16 且 &lt; 5。低版本缺少面板接口时插件照常工作，学习与注入不受影响，群内命令仍可用。</p>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="block" id="support">
+  <section class="sec" id="support">
     <div class="wrap">
-      <p class="kicker">Support</p>
-      <h2>如果它帮到了你</h2>
       <div class="support">
         <div class="qr"><img src="donate_qr.png" alt="微信赞赏码" width="148" height="148"></div>
-        <div class="txt">
-          <p>自进化完全免费、开源。如果它让机器人的回复更合群里的胃口，欢迎去仓库点个 Star，或者请作者喝杯咖啡。</p>
-          <div class="text-links">
+        <div>
+          <h3>喜欢就支持一下</h3>
+          <p>自进化完全免费、开源，按 MIT 发布。如果它让你的机器人回话更像群里的人，欢迎去仓库点个 Star，或者请作者喝杯咖啡。</p>
+          <div class="links">
             <a href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve">GitHub 仓库</a>
             <a href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases">更新日志</a>
             <a href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/issues">反馈问题</a>
+            <a href="https://yuntaojinghong.github.io/astrbot_plugin_panshi/">磐石 · 智能群管</a>
+            <a href="https://yuntaojinghong.github.io/astrbot_plugin_proactive_care/">微光 · 主动关怀</a>
           </div>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="block" id="eco" style="border-bottom: 0;">
-    <div class="wrap">
-      <p class="kicker">Family</p>
-      <h2>同一个作者的三件套</h2>
-      <div class="eco">
-        <a href="https://yuntaojinghong.github.io/astrbot_plugin_proactive_care/">
-          <div class="name"><i style="background:#F2A33C"></i>微光 · 主动关怀</div>
-          <p class="desc">读懂群聊再开口的主动消息插件；遵守磐石宵禁与处置静默，也用上自进化学到的语气。</p>
-        </a>
-        <a href="https://yuntaojinghong.github.io/astrbot_plugin_panshi/">
-          <div class="name"><i style="background:#6E7BF2"></i>磐石 · 智能群管</div>
-          <p class="desc">听得懂人话的群管家，也是本机插件的「管理中心」，汇总生态状态与联动信号。</p>
-        </a>
       </div>
     </div>
   </section>
@@ -400,11 +726,11 @@
 <footer>
   <div class="wrap">
     <span>© 2026 yuntaojinghong · MIT</span>
-    <span>
-      <a href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve">GitHub</a> ·
-      <a href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases">Releases</a> ·
+    <div class="foot-links">
+      <a href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve">GitHub</a>
+      <a href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases">Releases</a>
       <a href="https://docs.astrbot.app/">AstrBot 文档</a>
-    </span>
+    </div>
   </div>
 </footer>
 

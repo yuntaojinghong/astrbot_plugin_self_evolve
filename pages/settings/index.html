@@ -4,30 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>自进化 · 控制台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F1013'/%3E%3Crect x='7' y='17' width='4' height='8' rx='2' fill='%234C8DF6' fill-opacity='.45'/%3E%3Crect x='14' y='12' width='4' height='13' rx='2' fill='%234C8DF6' fill-opacity='.7'/%3E%3Crect x='21' y='7' width='4' height='18' rx='2' fill='%234C8DF6'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- 视觉层：网格 + 光晕 + 扫描线，纯装饰，不接收事件 -->
-  <div class="fx" aria-hidden="true">
-    <div class="fx-grid"></div>
-    <div class="fx-glow fx-glow-a"></div>
-    <div class="fx-glow fx-glow-b"></div>
-    <div class="fx-scan"></div>
-  </div>
-
   <div class="app">
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 44 44" width="44" height="44">
-            <circle class="ring ring-out" cx="22" cy="22" r="19" />
-            <circle class="ring ring-mid" cx="22" cy="22" r="13" />
-            <circle class="core" cx="22" cy="22" r="5.5" />
-            <circle class="node n1" cx="22" cy="3" r="2.2" />
-            <circle class="node n2" cx="38.5" cy="31.5" r="2.2" />
-            <circle class="node n3" cx="5.5" cy="31.5" r="2.2" />
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="32" height="32">
+            <rect x="6" y="17" width="4.5" height="9" rx="2.25" fill="#4C8DF6" fill-opacity="0.45"/>
+            <rect x="13.75" y="11" width="4.5" height="15" rx="2.25" fill="#4C8DF6" fill-opacity="0.7"/>
+            <rect x="21.5" y="6" width="4.5" height="20" rx="2.25" fill="#4C8DF6"/>
           </svg>
-        </div>
+        </span>
         <div class="brand-text">
           <h1>自进化<span class="brand-dot"></span></h1>
           <p>LEARNING CONSOLE <span id="versionBadge" class="badge" hidden></span></p>
@@ -61,11 +51,7 @@
       <div id="error" class="alert error" hidden></div>
       <div id="content" class="content">
         <div class="placeholder">
-          <div class="placeholder-mark" aria-hidden="true">
-            <span class="pm-ring"></span>
-            <span class="pm-ring pm-ring-2"></span>
-            <span class="pm-core">◎</span>
-          </div>
+          <div class="placeholder-mark" aria-hidden="true">◎</div>
           <p class="placeholder-title">等待选择目标群</p>
           <p class="placeholder-hint">从左侧点一个群，查看它学到了什么。</p>
         </div>

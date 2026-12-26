@@ -1851,6 +1851,52 @@ async def test_group_persona():
 
 # ====================================================================== #
 
+async def test_ecosystem_linkage():
+    """联动：向微光/磐石暴露风格提示（ecosystem_style）与自身状态。"""
+    p = new_plugin({"enabled": True})
+    gid = "g_eco"
+    base = {d: bandit.BASELINE_INDEX for d in bandit.DIMENSIONS}
+    picks = dict(base)
+    picks["length"] = 1  # 偏向「简短」一档
+    for _ in range(5):
+        p.db.state.bandit.update(gid, bandit.Choice(picks=dict(picks)), +1, 1.0)
+
+    style = p.ecosystem_style(gid)
+    check("ecosystem_style 样本达标后给出风格提示",
+          style.get("ok") is True and any("简短" in h for h in style["hints"]), style)
+    check("ecosystem_style 只含模板短句（短、无原文）",
+          all(len(h) <= 40 for h in style["hints"]) and "简短" in style.get("text", ""),
+          style.get("text", ""))
+
+    low = p.ecosystem_style("g_low_samples")
+    check("ecosystem_style 样本不足时保持沉默",
+          low.get("hints") == [] and low.get("text") == "", low)
+
+    p_off = new_plugin({"enabled": False})
+    off = p_off.ecosystem_style(gid)
+    check("总开关关闭时不给风格提示",
+          off.get("enabled") is False and off.get("hints") == [], off)
+
+    p.db.set_flag("paused_until", time.time() + 3600)
+    paused = p.ecosystem_style(gid)
+    check("暂停期间不给风格提示",
+          paused.get("paused") is True and paused.get("hints") == [], paused)
+    p.db.set_flag("paused_until", 0)
+
+    st = p.get_ecosystem_status()
+    check("get_ecosystem_status 报告真实状态",
+          st.get("name") == "astrbot_plugin_self_evolve"
+          and st.get("enabled") is True
+          and st.get("state") == "learning"
+          and st.get("groups", 0) >= 1
+          and "学习中" in st.get("summary", ""), st)
+    check("状态里的版本号与包版本一致",
+          st.get("version") == f"v{main_mod.__version__}", st.get("version"))
+    p.write_ecosystem_status()
+    path = os.path.join(p.data_dir, "ecosystem_status.json")
+    check("生态状态快照写入数据目录", os.path.exists(path), path)
+
+
 async def main():
     await test_feedback()
     await test_bandit()
@@ -1872,6 +1918,7 @@ async def main():
     await test_panel_frontend_bridge()
     await test_learning_continues_when_injection_disabled()
     await test_no_strategy_effect_before_min_samples()
+    await test_ecosystem_linkage()
     print(f"\n结果: {PASSED} 通过, {FAILED} 失败")
     sys.exit(1 if FAILED else 0)
 

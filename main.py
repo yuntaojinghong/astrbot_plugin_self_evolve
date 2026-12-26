@@ -39,6 +39,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import time
 
@@ -73,7 +74,7 @@ from .persona import build_system_prompt
 from .config_service import ConfigService
 from .store import AuditEntry, LearnStore, PendingItem, _new_id
 
-__version__ = "0.7.6"
+__version__ = "0.8.0"
 
 #: 本插件在事件上留下的标记键（命名空间化，避免与其它插件冲突）
 EXTRA_NAMESPACE = "self_evolve"
@@ -253,6 +254,123 @@ class SelfEvolve(Star):
                 "half_life_days": self._cfg_float("memory_half_life_days", 60.0),
             },
         )
+        self.write_ecosystem_status()
+
+    # ------------------------------------------------------------------ #
+    #  管理中心联动：对外暴露自身状态与风格倾向（供磐石 / 微光读取）
+    # ------------------------------------------------------------------ #
+
+    def get_ecosystem_status(self) -> dict:
+        """给磐石管理中心读的实时状态（也写入数据目录的 ecosystem_status.json）。"""
+        try:
+            groups = self.panel_groups()
+        except Exception:
+            groups = []
+        entries = 0
+        pending = 0
+        for row in groups:
+            try:
+                entries += int(row.get("entries_alive") or 0)
+                pending += int(row.get("pending") or 0)
+            except Exception:
+                pass
+        enabled = self._cfg_bool("enabled")
+        paused = self._is_paused()
+        inject = self._cfg_bool("inject_enabled")
+        state = "disabled" if not enabled else ("paused" if paused else "learning")
+        bits = [
+            f"总开关{'开' if enabled else '关'}",
+            f"注入{'开' if inject else '关'}",
+            "已暂停" if paused else "学习中",
+            f"学过 {len(groups)} 个群",
+            f"经验 {entries} 条",
+        ]
+        if pending:
+            bits.append(f"待批 {pending} 条")
+        return {
+            "name": "astrbot_plugin_self_evolve",
+            "display": "自进化",
+            "version": f"v{__version__}",
+            "state": state,
+            "enabled": enabled,
+            "paused": paused,
+            "inject_enabled": inject,
+            "groups": len(groups),
+            "entries": entries,
+            "pending": pending,
+            "summary": " · ".join(bits),
+            "updated_at": time.time(),
+        }
+
+    def write_ecosystem_status(self) -> None:
+        """写一份状态快照（失败只记 debug，不影响学习主流程）。"""
+        try:
+            os.makedirs(self.data_dir, exist_ok=True)
+            path = os.path.join(self.data_dir, "ecosystem_status.json")
+            tmp = f"{path}.tmp{os.getpid()}"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(self.get_ecosystem_status(), fh, ensure_ascii=False)
+            os.replace(tmp, path)
+        except Exception as e:
+            logger.debug("[自进化] 写生态状态失败（已忽略）: %s", e)
+
+    def ecosystem_style(self, group_id: str) -> dict:
+        """给联动插件（微光）的风格提示：本群学到且**样本达标**的倾向。
+
+        只从 :data:`DIMENSION_HINT` 的固定模板生成短句，不包含任何群聊原文，
+        因此可以安全拼进别的插件的提示词；没有足够样本时返回空 hints。
+        """
+        gid = str(group_id or "").strip()
+        out = {
+            "ok": True,
+            "enabled": self._cfg_bool("enabled"),
+            "paused": self._is_paused(),
+            "group_id": gid,
+            "hints": [],
+            "text": "",
+        }
+        if not gid:
+            out["ok"] = False
+            out["reason"] = "缺少群号"
+            return out
+        if not out["enabled"]:
+            out["reason"] = "总开关已关闭"
+            return out
+        if out["paused"]:
+            out["reason"] = "已暂停学习"
+            return out
+        try:
+            rows = self.db.state.bandit.explain(gid)
+        except Exception as e:
+            out["ok"] = False
+            out["reason"] = str(e)
+            return out
+        hints: list[str] = []
+        dims: list[dict] = []
+        for row in rows or []:
+            if row.get("fallback"):
+                continue
+            chosen = row.get("chosen")
+            baseline = row.get("baseline", BASELINE_INDEX)
+            if chosen is None or chosen == baseline:
+                continue
+            dim = str(row.get("dimension") or "")
+            table = DIMENSION_HINT.get(dim) if isinstance(DIMENSION_HINT, dict) else None
+            if not table:
+                continue
+            try:
+                idx = int(chosen)
+            except Exception:
+                continue
+            if not (0 <= idx < len(table)):
+                continue
+            hints.append(str(table[idx]))
+            dims.append({"dimension": dim, "level": idx})
+        if hints:
+            out["hints"] = hints
+            out["dims"] = dims
+            out["text"] = "\n".join(f"- {h}" for h in hints)
+        return out
 
     def preview_injection(self, gid: str, probe: str = "") -> dict:
         """预览：给这个群 + 这句话，实际会注入什么。
@@ -299,6 +417,7 @@ class SelfEvolve(Star):
     async def initialize(self):
         await self._ensure_loaded()
         logger.info("[自进化] 已加载，学习状态：%s", self._brief())
+        self.write_ecosystem_status()
         if self._cfg_bool("auto_reflect"):
             await self.start_auto_reflect()
 

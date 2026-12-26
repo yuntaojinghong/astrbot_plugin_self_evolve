@@ -3,6 +3,28 @@
 本文件记录 astrbot_plugin_self_evolve（自进化）的所有重要变更。
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.8.0] - 2026-12-26
+
+### Added
+
+- **群聊风格接口 `ecosystem_style(group_id)`**：按群返回样本已达标的维度倾向与
+  模板化语气提示（只取非回退且偏离基线的档位），供「微光 · 主动关怀」生成主动
+  消息时作为语气参考。总开关关闭或处于暂停态时返回空结果。
+- **生态状态快照 `ecosystem_status.json`**：`initialize` 与配置重载时写到插件数据目录，
+  包含启用/暂停状态、学习群数、经验条目数、待审批数与摘要，供「磐石」管理中心发现。
+- **`get_ecosystem_status()`**：返回与快照同结构的实时状态。
+
+### Changed
+
+- 配置面板与说明站改为极简风格：去掉网格、光晕、扫描线等装饰层，统一中性底色、
+  细边线与单一冷蓝强调色；品牌图标换成极简三级竖条，并新增 `logo.svg` 源文件。
+- 面板跟随 AstrBot 的明暗主题（`data-theme`），原先固定为暗色。
+
+### Tests
+
+- `tests/test_logic.py` 新增 `test_ecosystem_linkage`：风格提示输出、样本不足为空、
+  总开关关闭为空、暂停态为空、状态字段与版本一致、快照写入；全套 249 项通过。
+
 ## [0.7.6] - 2026-12-26
 
 ### Fixed

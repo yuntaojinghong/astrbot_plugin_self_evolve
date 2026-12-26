@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="自进化">
+  <rect x="1" y="1" width="254" height="254" rx="55" fill="#0F1013" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="2"/>
+  <rect x="58" y="136" width="26" height="52" rx="13" fill="#4C8DF6" fill-opacity="0.38"/>
+  <rect x="115" y="92" width="26" height="96" rx="13" fill="#4C8DF6" fill-opacity="0.66"/>
+  <rect x="172" y="48" width="26" height="140" rx="13" fill="#4C8DF6" fill-opacity="1.0"/>
+</svg>

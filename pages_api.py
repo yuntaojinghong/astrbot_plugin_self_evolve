@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Callable
 
 from astrbot.api import logger
@@ -57,7 +58,7 @@ class SelfEvolveWeb:
                            globals().get("_WEB_IMPORT_ERROR", ""))
             return False
 
-        # 注册一条通配路由，真正是哪个接口靠 URL 后缀判断。
+        # 注册一条**带自己插件名前缀的**通配路由，真正是哪个接口靠 URL 后缀判断。
         #
         # 为什么不按固定路径注册：地址前面有几层前缀不由插件决定。
         # 实测过的真实地址里插件名出现过两次 ——
@@ -68,10 +69,23 @@ class SelfEvolveWeb:
         # 固定写法都会在另一种情况下全部失配，而页面本身照旧能打开
         # （HTML 是静态文件），表现为「界面出来了、点什么都提示未找到该路由」。
         #
-        # 用 /<path:rest> 匹配任何深度，再用后缀定位端点，就与前缀层数无关了。
+        # 但通配**不能写成裸的 `/<path:rest>`**：AstrBot 把所有插件的注册路由放进
+        # 同一个列表，按注册顺序拿 plugin_path 去 fullmatch
+        # （astrbot/dashboard/api/plugins.py 的 _match_registered_web_api）。
+        # 裸通配的 `.*` 能匹配**任何** plugin_path，于是会抢先截胡其它插件的请求
+        # ——微光、磐石的面板都会被本插件截走并回「未知接口」。磐石线上已经踩过
+        # 这个坑，这里必须带上自己的插件名。
+        #
+        # 带前缀后再用后缀定位端点，前缀层数（插件名出现 1~3 次）都不影响：
+        #   /astrbot_plugin_self_evolve/preview
+        #   /astrbot_plugin_self_evolve/astrbot_plugin_self_evolve/preview
         # 接口清单见 _endpoint_table()。
-        wildcard = [("/<path:rest>", self.api_dispatch,
-                     ["GET", "POST", "DELETE"], "面板接口（按后缀分派）")]
+        prefix = f"/{PLUGIN_NAME}"
+        wildcard = [
+            (f"{prefix}/<path:rest>", self.api_dispatch, ["GET"], "面板接口（GET）"),
+            (f"{prefix}/<path:rest>", self.api_dispatch, ["POST"], "面板接口（POST）"),
+            (f"{prefix}/<path:rest>", self.api_dispatch, ["DELETE"], "面板接口（DELETE）"),
+        ]
         ok = 0
         for path, handler, methods, desc in wildcard:
             candidate = path if path.startswith("/") else f"/{path}"
@@ -141,6 +155,20 @@ class SelfEvolveWeb:
         raw_path = raw_path.split("?", 1)[0].strip("/")
         return self._normalize_endpoint(raw_path)
 
+    #: 明显属于**别的插件**的请求前缀（与磐石 pages_api 同一道语义防线）。
+    #:
+    #: 注册路径已经带了自己的插件名，正常情况下别人的请求根本不会进来；
+    #: 但万一将来路由层再被改坏，这里也要能明确说「这不是自进化的接口」，
+    #: 而不是含糊地报「未知接口」——后者会让人误以为是自己的插件坏了。
+    _OTHER_PLUGIN_RE = re.compile(r"(astrbot_plugin_[A-Za-z0-9_]+)")
+
+    def _looks_like_other_plugin(self, endpoint: str) -> str:
+        """endpoint 里若含别的插件名，返回那个名字；否则返回空串。"""
+        for name in self._OTHER_PLUGIN_RE.findall(str(endpoint or "")):
+            if name != PLUGIN_NAME:
+                return name
+        return ""
+
     async def api_dispatch(self, rest: str = "", **kwargs):
         """通配入口：按 URL 后缀把请求分派到具体处理函数。
 
@@ -152,9 +180,20 @@ class SelfEvolveWeb:
 
         方法不符返回 405，端点不认识返回 404 并记日志。
         """
-        endpoint = str(rest or "").strip("/")
-        endpoint = self._normalize_endpoint(endpoint) if endpoint \
+        raw_endpoint = str(rest or "").strip("/")
+        endpoint = self._normalize_endpoint(raw_endpoint) if raw_endpoint \
             else self._tail_of(request)
+
+        # 不是自进化的请求 → 明确让开，绝不抢答。
+        # （线上事故：裸通配路由把微光/磐石的面板请求截走了，对方整片「未知接口」。）
+        other = self._looks_like_other_plugin(raw_endpoint or endpoint)
+        if other:
+            logger.warning(
+                "[自进化] 收到属于 %r 的请求，已让开（不拦截其他插件的接口）",
+                other,
+            )
+            return _err(
+                f"这是 {other} 的接口，不是自进化的。请检查请求地址是否正确。", 404)
 
         req_obj = getattr(request, "_request", None) or request
         method = str(getattr(req_obj, "method", "GET") or "GET").upper()

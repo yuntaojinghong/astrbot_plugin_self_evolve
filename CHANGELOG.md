@@ -3,6 +3,26 @@
 本文件记录 astrbot_plugin_self_evolve（自进化）的所有重要变更。
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.7.6] - 2026-12-26
+
+### Fixed
+
+- **通配路由抢别的插件的接口**。此前注册的是裸的 `/<path:rest>`，而 AstrBot 会把
+  所有插件的 Web API 路由放进同一个列表、按注册顺序拿整条 `plugin_path` 去
+  `fullmatch`（`astrbot/dashboard/api/plugins.py` 的 `_match_registered_web_api`）。
+  裸通配的 `.*` 能匹配任何插件的请求，于是微光、磐石的面板接口可能被自进化抢先
+  截走，对方只收到一句「未知接口，请更新插件」——看起来就像对方插件坏了。
+  现在与磐石 v1.16.1 的做法一致：注册 `/astrbot_plugin_self_evolve/<path:rest>`
+  （GET/POST/DELETE 各一条），并在 `api_dispatch` 里加一道语义防线——若请求
+  路径里出现别的 `astrbot_plugin_*` 名字，明确返回 404 并点名对方插件，不抢答。
+  同一套后缀归一化继续兼容插件名在 URL 里重复 1~3 次的情况。
+
+### Tests
+
+- 新增断言：注册的通配路由必须带自己的插件名前缀；自己的请求（插件名重复
+  1~3 次）都要命中，微光/磐石/树洞的请求一个都不能匹配；语义防线对别的
+  插件请求返回 404 且不报「未知接口」。共 241 项通过。
+
 ## [0.5.2] - 2026-10-04
 
 ### Changed

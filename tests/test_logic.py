@@ -1033,6 +1033,46 @@ async def test_panel():
           any("<path:" in x for x in prefixes), sorted(prefixes))
     check("路由都以 / 开头",
           all(x.startswith("/") for x in prefixes), sorted(prefixes))
+    # 通配必须带自己的插件名：裸的 /<path:rest> 会截胡所有插件的面板接口。
+    # AstrBot 把全部插件的路由放同一个列表按注册顺序 fullmatch（见
+    # astrbot/dashboard/api/plugins.py 的 _match_registered_web_api），
+    # 磐石就因此让微光面板整片「未知接口」。这里锁住路由层与语义层两道防线。
+    plname = "astrbot_plugin_self_evolve"
+    check("通配路由带自己的插件名前缀（不抢别的插件接口）",
+          all(x.startswith(f"/{plname}/") for x in prefixes), sorted(prefixes))
+
+    import re as _re
+
+    def _route_pattern(route: str) -> "_re.Pattern":
+        angle = _re.compile(r"<(?:path:)?([A-Za-z_][A-Za-z0-9_]*)>")
+        chunks, pos = [], 0
+        for m in angle.finditer(route):
+            chunks.append(_re.escape(route[pos:m.start()]))
+            chunks.append(f"(?P<{m.group(1)}>.*)")
+            pos = m.end()
+        chunks.append(_re.escape(route[pos:]))
+        return _re.compile("^(?:" + "".join(chunks) + ")$")
+
+    pats = [_route_pattern(x) for x in prefixes]
+
+    def _matches(subpath: str) -> bool:
+        return any(p.match("/" + subpath.lstrip("/")) for p in pats)
+
+    for own in (
+        f"{plname}/preview",
+        f"{plname}/{plname}/preview",
+        f"{plname}/{plname}/{plname}/config/save",
+        f"{plname}/persona/clear",
+    ):
+        check(f"自己的请求命中路由 {own.split('/')[-1]}", _matches(own), own)
+    for alien in (
+        "astrbot_plugin_proactive_care/config",
+        "astrbot_plugin_proactive_care/astrbot_plugin_proactive_care/sessions",
+        "astrbot_plugin_panshi/shop/items",
+        "astrbot_plugin_anon_shudong/relay",
+        "preview",
+    ):
+        check(f"不匹配别的插件请求 {alien.split('/')[0]}", not _matches(alien), alien)
 
     web = p.web
 
@@ -1103,6 +1143,16 @@ async def test_panel():
         _pa.request = _saved
     check("按框架的调用方式能正常分派",
           not (isinstance(_res, dict) and _res.get("error")), _res)
+
+    # 语义防线：别的插件的请求进来要明确让开，不报含糊的「未知接口」
+    _alien = await web.api_dispatch(rest="astrbot_plugin_proactive_care/config")
+    check("别的插件的请求被明确让开（404 且点名对方插件）",
+          isinstance(_alien, dict) and _alien.get("code") == 404
+          and "proactive_care" in str(_alien.get("error", ""))
+          and "未知接口" not in str(_alien.get("error", "")), _alien)
+    check("自己的插件名不算别人的",
+          web._looks_like_other_plugin(f"{plname}/{plname}/overview") == ""
+          and web._looks_like_other_plugin("overview") == "")
 
     check("面板控制器实例存在", web is not None, None)
 

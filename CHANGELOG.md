@@ -3,6 +3,13 @@
 本文件记录 astrbot_plugin_self_evolve（自进化）的所有重要变更。
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.8.1] - 2026-12-26
+
+### Changed
+
+- **图标改版**：三根逐级升高的渐变竖条 + 上升曲线箭头（冷蓝 #4C8DF6），`logo.png` / `logo.svg` / `docs/favicon.png` / `docs/logo.png` 与面板内嵌品牌图标同步更新。
+- **项目主页动效**：首屏粒子网络、面板预览（统计数字滚动、倾向条入场、流光）、滚动渐显、联动流程流动光点、滚动进度条。
+
 ## [0.8.0] - 2026-12-26
 
 ### Added

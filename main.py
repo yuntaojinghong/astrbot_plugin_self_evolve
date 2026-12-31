@@ -74,7 +74,7 @@ from .persona import build_system_prompt
 from .config_service import ConfigService
 from .store import AuditEntry, LearnStore, PendingItem, _new_id
 
-__version__ = "0.8.1"
+__version__ = "0.8.2"
 
 #: 本插件在事件上留下的标记键（命名空间化，避免与其它插件冲突）
 EXTRA_NAMESPACE = "self_evolve"
@@ -130,6 +130,7 @@ class SelfEvolve(Star):
         self._last = {}
         # {group_id: [{"who","text"}]} 最近互动片段，供反思使用（有上限）
         self._history = {}
+        self._pause_epoch = 0
         # 自动反思后台任务
         self._reflect_task: asyncio.Task | None = None
         # 配置面板（WebUI Pages）
@@ -339,6 +340,9 @@ class SelfEvolve(Star):
         if out["paused"]:
             out["reason"] = "已暂停学习"
             return out
+        # explain 会为新群分配档位表。联动查询不应制造学习记录。
+        if gid not in self.db.state.bandit.table:
+            return out
         try:
             rows = self.db.state.bandit.explain(gid)
         except Exception as e:
@@ -452,14 +456,14 @@ class SelfEvolve(Star):
     async def _auto_reflect_loop(self) -> None:
         """按间隔为「最近有互动」的群产出待批候选。
 
-        注意：这里只**产出候选**，不会自动生效——生效必须经管理员审批。
+        暂停期间不发起请求。是否自动采纳由配置和置信度决定。
         反思会消耗 token，因此只在确有新互动时才调用。
         """
         while True:
             try:
                 minutes = max(5, self._cfg_int("auto_reflect_minutes", 720) or 720)
                 await asyncio.sleep(minutes * 60)
-                if not self._cfg_bool("enabled") or not self._cfg_bool("auto_reflect"):
+                if self._is_paused() or not self._cfg_bool("enabled") or not self._cfg_bool("auto_reflect"):
                     continue
                 cutoff = time.time() - minutes * 60
                 auto_approve = self._cfg_bool("auto_approve")
@@ -996,7 +1000,11 @@ class SelfEvolve(Star):
         ``auto=True``（自动反思触发）：若开启 ``auto_approve`` 且候选置信度达标，
         直接采纳生效；否则仍然进待批区。
         """
-        transcript = build_transcript(self._history.get(gid, []))
+        if self._is_paused() or not self._cfg_bool("enabled"):
+            return "⏸ 学习已暂停或关闭，未调用反思模型。"
+        history = self._history.get(gid)
+        epoch = self._pause_epoch
+        transcript = build_transcript(history or [])
         if len(transcript) < 20:
             return "🤔 本群可用的互动片段太少，暂时没什么可复盘的。\n（多聊几轮、或积累一些反馈后再试。）"
 
@@ -1010,6 +1018,10 @@ class SelfEvolve(Star):
             known=known,
         )
         raw, err = await self._call_reflection(prompt)
+        # 请求期间可能已重置，或先暂停再恢复。旧结果不能写回新会话。
+        if (self._history.get(gid) is not history or epoch != self._pause_epoch
+                or self._is_paused() or not self._cfg_bool("enabled")):
+            return "已重置、暂停或关闭学习，本次反思结果已丢弃。"
         if err:
             return f"⚠️ {err}"
         cands, note = parse_candidates(raw, limit=self._cfg_int("reflect_max_candidates", 5) or 5)
@@ -1416,11 +1428,14 @@ class SelfEvolve(Star):
         if r in ("开", "on", "开启", "恢复", "resume"):
             self.db.set_flag("paused_until", 0)
             await self.db.maybe_save()
+            self.write_ecosystem_status()
             return "✅ 已恢复学习。"
         if r in ("关", "off", "关闭", "暂停", "pause"):
+            self._pause_epoch += 1
             self.db.set_flag("paused_until", now + 86400 * 365)
             await self.db.maybe_save()
-            return "⏸ 已暂停本插件的学习与注入（`进化 开关 开` 恢复）。"
+            self.write_ecosystem_status()
+            return "⏸ 已暂停本插件的学习、反思与注入（`进化 开关 开` 恢复）。"
         if r in ("", "状态", "status"):
             paused = float(self.db.get_flag("paused_until") or 0) > now
             return f"当前学习状态：{'⏸ 已暂停' if paused else '✅ 运行中'}\n用法：「进化 开关 开|关」"
@@ -1434,13 +1449,25 @@ class SelfEvolve(Star):
             text = text[:1800] + "\n…（已截断，完整数据请用面板导出）"
         return f"📤 本群学习数据导出：\n```json\n{text}\n```"
 
+    async def reset_learning(self, gid: str) -> dict:
+        """命令和面板共用的清理路径。先移除缓存，再等待落盘。"""
+        removed = self.db.reset_group(gid)
+        removed["history"] = len(self._history.pop(gid, []))
+        removed["last"] = int(self._last.pop(gid, None) is not None)
+        if not await self.db.save():
+            raise RuntimeError("学习数据在内存中已清空，但保存失败，请检查存储后重试。")
+        self.write_ecosystem_status()
+        return removed
+
     async def _reset_text(self, gid: str, rest: str) -> str:
         if rest.strip() not in ("确认", "confirm", "yes"):
-            return "⚠️ 这会清空本群全部学习数据（经验/策略/历史/审计）。\n确认请发送：「进化 重置 确认」"
-        n = self.db.reset_group(gid)
-        await self.db.maybe_save()
+            return "⚠️ 这会清空本群全部学习数据，包括近期对话、待批、经验、策略、历史和审计。\n确认请发送：「进化 重置 确认」"
+        try:
+            n = await self.reset_learning(gid)
+        except RuntimeError as exc:
+            return f"⚠️ {exc}"
         return (f"✅ 已清空本群学习数据：经验 {n['memory']} 条、"
-                f"快照 {n['snapshots']} 个、审计 {n['audit']} 条、待批 {n['pending']} 条。")
+                f"快照 {n['snapshots']} 个、审计 {n['audit']} 条、待批 {n['pending']} 条、互动片段 {n['history']} 条。")
 
     @staticmethod
     def _help_text() -> str:

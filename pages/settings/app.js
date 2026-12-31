@@ -173,6 +173,7 @@ function applyPauseState() {
   const btn = $("#btnPause");
   btn.textContent = paused ? "恢复学习" : "暂停学习";
   btn.classList.toggle("primary", paused);
+  btn.title = paused ? "学习记录、反思与提示注入均已暂停" : "暂停学习记录、反思与提示注入";
   const off = state.boot && state.boot.enabled === false;
   if (off) {
     btn.textContent = "总开关已关闭";
@@ -1164,7 +1165,7 @@ function doDeleteGroup(gid) {
     if (typeof confirmDialog === "function") {
       const ok = await confirmDialog({
         title: "删除这个会话的学习数据？",
-        message: `群 ${target} 学到的经验、策略、快照与记录都会被清空，且不可撤销。\n（不会影响群本身，也不会退群。）`,
+        message: `群 ${target} 的近期对话、经验、待批、策略、快照与记录都会被清空，且不可撤销。\n（不会影响群本身，也不会退群。）`,
         confirmText: "删除",
         danger: true,
       });

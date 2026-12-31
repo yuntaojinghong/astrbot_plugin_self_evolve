@@ -321,14 +321,10 @@ class SelfEvolveWeb:
         gid = str(payload.get("group_id") or "")
         if not gid:
             return _err("缺少参数 group_id", 400)
-        removed = self.plugin.db.reset_group(gid)
-        # 顺手丢掉内存里的待归因状态与互动片段，否则刚删完又立刻长回来
         try:
-            self.plugin._last.pop(gid, None)
-            self.plugin._history.pop(gid, None)
-        except Exception:
-            pass
-        await self.plugin.db.save()
+            removed = await self.plugin.reset_learning(gid)
+        except RuntimeError as exc:
+            return _err(str(exc), 500)
         still = gid in self.plugin._known_groups()
         total = sum(int(v or 0) for v in removed.values())
         return _ok({

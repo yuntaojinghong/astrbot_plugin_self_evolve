@@ -39,7 +39,9 @@ jobs:
           PY
 
       - name: 发布前回归测试
-        run: python -X utf8 tests/test_logic.py
+        run: |
+          python -X utf8 tests/test_logic.py
+          python -X utf8 tests/test_learning_state.py
 
       - name: 市场规范检查（logger 只能来自 astrbot.api）
         run: |
@@ -85,4 +87,6 @@ jobs:
             dist/astrbot_plugin_self_evolve.zip
             dist/astrbot_plugin_self_evolve.tar.gz
           generate_release_notes: true
+          body: |
+            聊天指令和面板共用重置流程，清空缓存并丢弃重置前的反思结果。暂停时停止生成反思。查询风格不再新增空群。
           draft: false

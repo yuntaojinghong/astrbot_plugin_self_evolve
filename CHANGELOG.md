@@ -3,6 +3,10 @@
 本文件记录 astrbot_plugin_self_evolve（自进化）的所有重要变更。
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.8.2] - 2026-12-31
+
+- 聊天指令和面板共用重置流程，清空缓存并丢弃重置前的反思结果。暂停时停止生成反思。查询风格不再新增空群。
+
 ## [0.8.1] - 2026-12-26
 
 ### Changed

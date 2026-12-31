@@ -44,7 +44,9 @@ jobs:
           PY
 
       - name: 离线回归测试
-        run: python -X utf8 tests/test_logic.py
+        run: |
+          python -X utf8 tests/test_logic.py
+          python -X utf8 tests/test_learning_state.py
 
       - name: 面板设置端到端测试
         run: python -X utf8 tests/test_settings.py

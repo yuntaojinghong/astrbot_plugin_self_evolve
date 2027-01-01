@@ -47,7 +47,18 @@
 
     <main class="main">
       <div id="error" class="alert error" hidden></div>
-      <div id="content" class="content">
+      <section class="signal" aria-label="学习轨迹">
+  <div class="constellation" aria-hidden="true"><i style="--x:7%;--y:14%;--d:0.0s"></i><i style="--x:70%;--y:45%;--d:-0.65s"></i><i style="--x:35%;--y:43%;--d:-1.3s"></i><i style="--x:0%;--y:8%;--d:-1.9500000000000002s"></i><i style="--x:63%;--y:35%;--d:-2.6s"></i><i style="--x:28%;--y:29%;--d:-3.25s"></i><i style="--x:91%;--y:85%;--d:-3.9000000000000004s"></i><i style="--x:56%;--y:13%;--d:-4.55s"></i><i style="--x:21%;--y:3%;--d:-5.2s"></i><i style="--x:84%;--y:55%;--d:-5.8500000000000005s"></i><i style="--x:49%;--y:74%;--d:-6.5s"></i><i style="--x:14%;--y:60%;--d:-7.15s"></i><i style="--x:77%;--y:13%;--d:-7.800000000000001s"></i><i style="--x:42%;--y:28%;--d:-8.450000000000001s"></i><i style="--x:7%;--y:10%;--d:-9.1s"></i><i style="--x:70%;--y:54%;--d:-9.75s"></i><i style="--x:35%;--y:65%;--d:-10.4s"></i><i style="--x:0%;--y:43%;--d:-11.05s"></i><i style="--x:63%;--y:83%;--d:-11.700000000000001s"></i><i style="--x:28%;--y:90%;--d:-12.35s"></i></div>
+  <div class="signal-copy"><span>学习轨迹　 /　ORBIT</span>
+  <strong id="liveTitle">学习状态</strong><p id="liveNote">个人记忆和群体表达习惯分开管理。</p>
+  <button type="button" id="runGuide" aria-expanded="false" aria-controls="tour">试一试　↗</button></div>
+</section>
+<div id="tour" hidden><section class="walkthrough" aria-label="交互示例">
+ <div><small>离线演示　/　虚构对话</small><h2>反馈怎样改变下一次回复？</h2>
+ <div class="paths"><button type="button" aria-pressed="true">反馈学习</button><button type="button" aria-pressed="false">更正偏好</button><button type="button" aria-pressed="false">撤回调整</button></div></div>
+ <div class="exchange" aria-live="polite"><p class="incoming"></p><p class="outgoing"></p><div class="reason"></div></div>
+</section></div>
+<div id="content" class="content">
         <div class="placeholder">
           <div class="placeholder-mark" aria-hidden="true">◎</div>
           <p class="placeholder-title">等待选择目标群</p>
@@ -57,5 +68,6 @@
     </main>
   </div>
   <script src="app.js"></script>
+<script src="./scene.js"></script>
 </body>
 </html>

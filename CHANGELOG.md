@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.10.0
+
+优先采用忆核召回的个人记忆，避免重复注入旧个人经验，继续保留群体表达风格。隔离匿名和记忆命令。新增轨道场景与反馈演示。
+
 本文件记录 astrbot_plugin_self_evolve（自进化）的所有重要变更。
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 

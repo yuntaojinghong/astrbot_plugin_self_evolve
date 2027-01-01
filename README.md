@@ -20,11 +20,17 @@
 ---
 
 
+## v0.10.0 更新
+
+优先采用忆核召回的个人记忆，避免重复注入旧个人经验，继续保留群体表达风格。隔离匿名和记忆命令。新增轨道场景与反馈演示。
+
+[忆核 · 记忆大脑](https://github.com/yuntaojinghong/astrbot_plugin_neural_memory) 可独立安装。在相同的 AstrBot 实例中启用新版插件后，联动自动生效。
+
 ## v0.9.0 更新
 
 增加学习状态、群号搜索、待审批筛选和概览入口。修复快速切群时旧详情覆盖新群、从设置返回后标签显示错误、删除当前群后继续请求空群号的问题。
 
-[项目主页](https://yuntaojinghong.github.io/astrbot_plugin_self_evolve/) · [详细指南](https://yuntaojinghong.github.io/astrbot_plugin_self_evolve/guide.html) · [下载插件 ZIP](https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/download/v0.9.0/astrbot_plugin_self_evolve.zip) · [版本记录](https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/tag/v0.9.0)
+[项目主页](https://yuntaojinghong.github.io/astrbot_plugin_self_evolve/) · [详细指南](https://yuntaojinghong.github.io/astrbot_plugin_self_evolve/guide.html) · [下载插件 ZIP](https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/download/v0.10.0/astrbot_plugin_self_evolve.zip) · [版本记录](https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/tag/v0.10.0)
 
 ![自进化控制台，模拟数据](docs/panel.png)
 

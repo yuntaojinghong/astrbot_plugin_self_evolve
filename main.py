@@ -74,7 +74,7 @@ from .persona import build_system_prompt
 from .config_service import ConfigService
 from .store import AuditEntry, LearnStore, PendingItem, _new_id
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 #: 本插件在事件上留下的标记键（命名空间化，避免与其它插件冲突）
 EXTRA_NAMESPACE = "self_evolve"
@@ -585,6 +585,34 @@ class SelfEvolve(Star):
     #  钩子 1：注入（LLM 请求前）
     # ------------------------------------------------------------------ #
 
+    def _isolated(self, event):
+        """不要把记忆命令、匿名发言、带有个人记忆的回复写入共享历史。"""
+        extra = getattr(event, "get_extra", lambda k: None)
+        text = (getattr(event, "message_str", "") or "").lstrip(" /／")
+        if text == "忆核" or text.startswith("忆核 "):
+            return True
+        try:
+            if extra("shudong.private") or extra("yihes.command"):
+                return True
+            metas = getattr(getattr(self, "context", None), "get_all_stars", lambda: [])() or []
+            for meta in metas:
+                if meta.name == "astrbot_plugin_anon_shudong" and meta.activated:
+                    guard = getattr(meta.star_cls, "is_memory_private", None)
+                    return bool(guard and guard(event))
+        except Exception:
+            return True
+        return False
+
+    async def _personal_recall(self, event, req):
+        try:
+            metas = getattr(getattr(self, "context", None), "get_all_stars", lambda: [])() or []
+            for meta in metas:
+                if meta.name == "astrbot_plugin_neural_memory" and meta.activated:
+                    return await meta.star_cls.recall_into(event, req, "astrbot_plugin_self_evolve")
+        except Exception:
+            logger.debug("忆核暂不可用，跳过个人召回")
+        return False
+
     @filter.on_llm_request()
     async def on_llm_request(self, event: AstrMessageEvent, req):
         """在请求发出前，把学到的经验与风格倾向注入进去。
@@ -616,6 +644,10 @@ class SelfEvolve(Star):
             if req is None:
                 return
 
+            if self._isolated(event):
+                return
+            personal = self._cfg_bool("inject_enabled") and await self._personal_recall(event, req)
+
             # ---- 选策略（含样本门槛：未达标则回退基线）----
             choice = self.db.state.bandit.choose(gid)
 
@@ -645,6 +677,9 @@ class SelfEvolve(Star):
                 subject_id=self._sender_id(event),
             )
 
+            if personal:
+                # 优先采用本人当下的忆核记录，避免旧的个人经验重复或冲突。
+                entries = [e for e in entries if not getattr(e, "subject_id", "")]
             rendered = render_injection(
                 entries=entries, choice=choice,
                 max_chars=self._cfg_int("inject_max_chars", DEFAULT_MAX_INJECT),
@@ -690,6 +725,8 @@ class SelfEvolve(Star):
     @filter.after_message_sent()
     async def after_message_sent(self, event: AstrMessageEvent):
         """记下机器人刚发出的回复，作为下一条用户消息的反馈对象。"""
+        if self._isolated(event) or getattr(event, "get_extra", lambda k: None)("yihes.matched"):
+            return
         try:
             await self._ensure_loaded()
             gid = self._group_id(event)
@@ -763,6 +800,8 @@ class SelfEvolve(Star):
         本处理器**不产出任何回复、不消费消息**，只读取与记录，
         因此不会与群管/树洞类插件抢答。
         """
+        if self._isolated(event):
+            return
         try:
             await self._ensure_loaded()
             # 已发过言的机器人自身消息（含树洞转述）：不学习

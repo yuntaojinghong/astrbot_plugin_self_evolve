@@ -8,6 +8,7 @@
  * 刻意**不提供**直接修改策略分数的入口——分数来自学习，手改会破坏"可解释"。
  * 要人工干预请用经验条目与版本回滚。 */
 
+let viewSeq = 0;
 const state = {
   groups: [],
   current: null,
@@ -152,8 +153,12 @@ async function loadAll() {
     renderGroups();
     if (state.current) {
       const still = state.groups.some((g) => g.group_id === state.current);
-      if (still) await selectGroup(state.current);
-      else renderPlaceholder();
+      if (still) await selectGroup(state.current, true);
+      else {
+        state.current = null;
+        state.detail = null;
+        renderPlaceholder();
+      }
     } else {
       renderPlaceholder();
     }
@@ -186,11 +191,16 @@ function applyPauseState() {
 function renderGroups() {
   const box = $("#groupList");
   box.innerHTML = "";
+  if ($("#groupTotal")) $("#groupTotal").textContent = String(state.groups.length);
   if (!state.groups.length) {
     box.append(el("p", { class: "empty-hint", text: "还没有任何学习痕迹。\n等群里和机器人聊过几轮后再来看。" }));
     return;
   }
-  for (const g of state.groups) {
+  const keyword = $("#findGroup")?.value.trim().toLowerCase() || "";
+  const visible = state.groups.filter(g => (!$("#pendingOnly")?.checked || g.pending > 0) &&
+    String(g.group_id).toLowerCase().includes(keyword));
+  if (!visible.length) box.append(el("p", { class:"empty-hint", text:"没有匹配的群" }));
+  for (const g of visible) {
     const active = g.group_id === state.current;
     // 注意：外层不能是 <button>，否则删除按钮会嵌套在按钮里（HTML 非法且点击会串）。
     // 所以用 div 容器 + 内部两个按钮。
@@ -246,6 +256,12 @@ function renderPlaceholder() {
   }
 
   const wrap = el("div", { class: "overview-wrap" });
+  const off = boot.enabled === false;
+  const paused = boot.paused || off;
+  if (state.boot) wrap.append(el("div", {class:"learning-health"}, [
+    el("strong",{text:off ? "学习总开关已关闭" : paused ? "学习已暂停" : "学习已开启"}),
+    el("span",{text: paused ? "记录、反思与提示注入已停止" : "按群独立记录反馈 · " + pending + " 条待审批"}),
+  ]));
 
   wrap.append(el("div", { class: "panel-head" }, [
     el("div", {}, [
@@ -254,7 +270,7 @@ function renderPlaceholder() {
         class: "sub",
         text: groups.length
           ? `${groups.length} 个群有学习痕迹 · 共 ${entries} 条生效经验 · ${feedback} 次反馈归因`
-          : "还没有任何学习痕迹。右下角的「全局设置」里可以先确认插件已开启。",
+          : "还没有任何学习痕迹。在「全局设置」中可以先确认插件已开启。",
       }),
     ]),
     el("button", {
@@ -290,7 +306,7 @@ function renderPlaceholder() {
     }),
     el("p", {
       class: "notice-sub",
-      text: "想先看它在学什么，可以在左侧选一个群；想调门槛，去「全局设置 → 学习力度」。",
+      text: "想先看它在学什么，可以在群列表中选一个群；想调门槛，去「全局设置 → 学习力度」。",
     }),
   ]));
 
@@ -323,13 +339,26 @@ function renderPlaceholder() {
   box.append(wrap);
 }
 
-async function selectGroup(gid) {
+async function selectGroup(gid, internal = false) {
+  if (state.busy && !internal) return;
+  const seq = ++viewSeq;
+  if (state.tab === "settings") state.tab = "learned";
   state.current = gid;
+  state.persona = null;
+  state.detail = null;
+  $("#content").textContent = "正在加载学习记录…";
+  showError("");
   renderGroups();
   try {
-    state.detail = await apiGet("group", { group_id: gid });
+    const detail = await apiGet("group", { group_id: gid });
+    if (seq !== viewSeq) return;
+    if (String(detail.group_id) !== String(gid)) throw new Error("返回的群号不一致，请刷新");
+    state.detail = detail;
     renderDetail();
+    if (window.innerWidth < 820) $("#content").scrollIntoView?.({block:"start"});
   } catch (e) {
+    if (seq !== viewSeq) return;
+    $("#content").textContent = "加载失败，请重新选择群聊";
     showError(String(e.message || e));
   }
 }
@@ -524,10 +553,16 @@ function renderPersona(d) {
   if (!state.persona || state.persona.group_id !== gid) {
     // 还没拉过 → 先渲染占位，再异步取
     state.persona = { group_id: gid, mode: "follow", text: "" };
+    const seq = viewSeq;
     apiGet("persona", { group_id: gid }).then((r) => {
+      if (seq !== viewSeq || state.current !== gid) return;
       if (r) state.persona = { group_id: gid, mode: r.mode || "follow", text: r.text || "" };
       if (state.tab === "persona") renderDetail();
-    }).catch(() => {});
+    }).catch(() => {
+      if (seq !== viewSeq) return;
+      state.persona = null;
+      wrap.textContent = "人设读取失败，请重新选择本群人设标签。";
+    });
     wrap.append(el("div", { class: "loading" }, [
       el("span", { class: "spinner" }), el("span", { text: "正在读取人设…" }),
     ]));
@@ -689,14 +724,20 @@ function renderHistory(d) {
  * 后端用 _conf_schema.json 当白名单与类型约束，所以这里只管展示与收集。 */
 
 async function openSettings() {
+  const seq = ++viewSeq;
+  $("#content").textContent = "正在读取配置…";
   state.current = null;
   state.tab = "settings";
   renderGroups();
   try {
-    state.settings = await apiGet("config");
+    const settings = await apiGet("config");
+    if (seq !== viewSeq) return;
+    state.settings = settings;
     state.draft = {};
     renderSettings();
   } catch (e) {
+    if (seq !== viewSeq) return;
+    $("#content").textContent = "加载失败，请重新打开全局设置";
     showError(String(e.message || e));
   }
 }
@@ -1078,11 +1119,14 @@ function confirmDialog({ title, message, confirmText = "确定", cancelText = "�
 
 async function reloadDetail(message) {
   if (message) showError("");
-  state.detail = await apiGet("group", { group_id: state.current });
-  renderDetail();
+  if (state.current) {
+    state.detail = await apiGet("group", { group_id: state.current });
+    renderDetail();
+  }
   const data = await apiGet("overview");
   state.groups = (data && data.groups) || [];
   renderGroups();
+  if (!state.current && state.tab !== "settings") renderPlaceholder();
   if (message) flash(message);
 }
 
@@ -1174,7 +1218,9 @@ function doDeleteGroup(gid) {
     const r = await apiPost("reset_group", { group_id: target });
     // 删的是当前选中的群时，清空右侧详情，避免停留在已删除的数据上
     if (target === state.current) {
+      ++viewSeq;
       state.current = "";
+      state.persona = null;
       state.detail = null;
     }
     await reloadDetail((r && r.message) || "已删除该会话");
@@ -1203,6 +1249,18 @@ function doReflect() {
 
 $("#btnReload").addEventListener("click", () => withBusy(loadAll));
 
+$("#findGroup")?.addEventListener("input", renderGroups);
+$("#pendingOnly")?.addEventListener("change", renderGroups);
+$("#btnHome")?.addEventListener("click", () => {
+  if (state.busy) return;
+  ++viewSeq;
+  state.current = null;
+  state.detail = null;
+  state.tab = "learned";
+  showError("");
+  renderGroups();
+  renderPlaceholder();
+});
 $("#btnSettings").addEventListener("click", () => withBusy(openSettings));
 
 $("#btnPause").addEventListener("click", () => withBusy(async () => {
@@ -1210,6 +1268,7 @@ $("#btnPause").addEventListener("click", () => withBusy(async () => {
   const r = await apiPost("switch", { action: paused ? "resume" : "pause" });
   state.boot.paused = !!(r && r.paused);
   applyPauseState();
+  if (!state.current && state.tab !== "settings") renderPlaceholder();
   flash((r && r.message) || "已切换");
 }));
 

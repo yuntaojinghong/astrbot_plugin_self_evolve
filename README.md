@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" width="80" height="80" alt="自进化">
+
 # 自进化
 
 **astrbot_plugin_self_evolve** · 让机器人从真实互动里学会「这个群该怎么回话」
@@ -16,6 +18,17 @@
 > 我们不把它叫做「让 AI 变聪明」，它做的是**适应这张桌子**。
 
 ---
+
+
+## v0.9.0 更新
+
+增加学习状态、群号搜索、待审批筛选和概览入口。修复快速切群时旧详情覆盖新群、从设置返回后标签显示错误、删除当前群后继续请求空群号的问题。
+
+[项目主页](https://yuntaojinghong.github.io/astrbot_plugin_self_evolve/) · [详细指南](https://yuntaojinghong.github.io/astrbot_plugin_self_evolve/guide.html) · [下载插件 ZIP](https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/download/v0.9.0/astrbot_plugin_self_evolve.zip) · [版本记录](https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/tag/v0.9.0)
+
+![自进化控制台，模拟数据](docs/panel.png)
+
+「只看待审批」只筛选群列表。确认删除前请核对群号，清理学习数据不会使机器人退群。
 
 ## 与其它插件的关系
 

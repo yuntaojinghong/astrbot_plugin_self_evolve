@@ -4,19 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>自进化 · 控制台</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2032%2032%22%3E%3Crect%20width=%2232%22%20height=%2232%22%20rx=%227%22%20fill=%22#0B1322%22/%3E%3Crect%20x=%226.5%22%20y=%2217.25%22%20width=%224.25%22%20height=%227.25%22%20rx=%222.12%22%20fill=%22#4C8DF6%22%20fill-opacity=%220.6%22/%3E%3Crect%20x=%2213.875%22%20y=%2212.00%22%20width=%224.25%22%20height=%2212.5%22%20rx=%222.12%22%20fill=%22#4C8DF6%22%20fill-opacity=%220.85%22/%3E%3Crect%20x=%2221.25%22%20y=%225.75%22%20width=%224.25%22%20height=%2218.75%22%20rx=%222.12%22%20fill=%22#4C8DF6%22%20fill-opacity=%221.0%22/%3E%3C/svg%3E">
+
   <link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20width%3D%22256%22%20height%3D%22256%22%3E%0A%3Cdefs%3E%3ClinearGradient%20id%3D%22ground%22%20x1%3D%22.22%22%20x2%3D%22.72%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23975dec%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2324134b%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22126%22%20height%3D%22126%22%20rx%3D%2232%22%20fill%3D%22url%28%23ground%29%22%2F%3E%0A%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%22122%22%20height%3D%22122%22%20rx%3D%2230%22%20stroke%3D%22%23c8a6ff%22%20stroke-opacity%3D%22.35%22%20stroke-width%3D%222%22%20fill%3D%22none%22%2F%3E%0A%3Cg%20transform%3D%22translate%286.4%206.4%29%20scale%28.9%29%22%3E%3Cpath%20d%3D%22M26%2038C57%209%20102%2019%20102%2048c0%2025-76%2018-76%2041%200%2022%2049%2025%2075%202%22%20stroke%3D%22%23c9aaff%22%20fill%3D%22none%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22round%22%2F%3E%0A%3Cpath%20d%3D%22M26%2089C9%2051%20103%2081%20102%2035%22%20fill%3D%22none%22%20stroke%3D%22white%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22round%22%2F%3E%0A%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M75%2033%20108%2015%20116%2051Z%22%2F%3E%3Ccircle%20cx%3D%2228%22%20cy%3D%2239%22%20r%3D%228%22%20fill%3D%22%23fff%22%2F%3E%0A%3Cpath%20d%3D%22M47%2039h19M58%2090h20%22%20stroke%3D%22%23ede5ff%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 </head>
 <body>
   <div class="app">
     <aside class="sidebar">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="32" height="32"><defs><linearGradient id="eg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BBD9FF"/><stop offset=".5" stop-color="#6FA8FA"/><stop offset="1" stop-color="#3D7FF0"/></linearGradient></defs><rect width="32" height="32" rx="7" fill="#0B1322"/><rect x="6.5" y="17.25" width="4.25" height="7.25" rx="2.12" fill="url(#eg)" fill-opacity="0.6"/><rect x="13.875" y="12.00" width="4.25" height="12.5" rx="2.12" fill="url(#eg)" fill-opacity="0.85"/><rect x="21.25" y="5.75" width="4.25" height="18.75" rx="2.12" fill="url(#eg)" fill-opacity="1.0"/><path d="M5.75 22.25 Q16.00 18.25 26.50 5.75 M24.00 6.47 L26.50 5.75 L26.23 8.34" fill="none" stroke="#D9E9FF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><rect x=".5" y=".5" width="31" height="31" rx="6.5" fill="none" stroke="#FFFFFF" stroke-opacity=".12"/></svg>
-        </span>
+        <span class="brand-mark" aria-hidden="true"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20width%3D%22256%22%20height%3D%22256%22%3E%0A%3Cdefs%3E%3ClinearGradient%20id%3D%22ground%22%20x1%3D%22.22%22%20x2%3D%22.72%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23975dec%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2324134b%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%0A%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22126%22%20height%3D%22126%22%20rx%3D%2232%22%20fill%3D%22url%28%23ground%29%22%2F%3E%0A%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%22122%22%20height%3D%22122%22%20rx%3D%2230%22%20stroke%3D%22%23c8a6ff%22%20stroke-opacity%3D%22.35%22%20stroke-width%3D%222%22%20fill%3D%22none%22%2F%3E%0A%3Cg%20transform%3D%22translate%286.4%206.4%29%20scale%28.9%29%22%3E%3Cpath%20d%3D%22M26%2038C57%209%20102%2019%20102%2048c0%2025-76%2018-76%2041%200%2022%2049%2025%2075%202%22%20stroke%3D%22%23c9aaff%22%20fill%3D%22none%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22round%22%2F%3E%0A%3Cpath%20d%3D%22M26%2089C9%2051%20103%2081%20102%2035%22%20fill%3D%22none%22%20stroke%3D%22white%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22round%22%2F%3E%0A%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M75%2033%20108%2015%20116%2051Z%22%2F%3E%3Ccircle%20cx%3D%2228%22%20cy%3D%2239%22%20r%3D%228%22%20fill%3D%22%23fff%22%2F%3E%0A%3Cpath%20d%3D%22M47%2039h19M58%2090h20%22%20stroke%3D%22%23ede5ff%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" alt=""></span>
         <div class="brand-text">
           <h1>自进化<span class="brand-dot"></span></h1>
-          <p>LEARNING CONSOLE <span id="versionBadge" class="badge" hidden></span></p>
+          <p>学习与记忆 <span id="versionBadge" class="badge" hidden></span></p>
         </div>
       </div>
 
@@ -34,7 +33,10 @@
         </button>
       </div>
 
-      <div class="side-label">已学习的群</div>
+      <button id="btnHome" class="btn wide">学习概览</button>
+      <div class="side-label">已学习的群 · <span id="groupTotal">0</span></div>
+      <input type="search" id="findGroup" placeholder="搜索群号" aria-label="搜索群号">
+      <label class="pending-filter"><input type="checkbox" id="pendingOnly"> 只看待审批</label>
       <div id="groupList" class="group-list"></div>
       <p class="sidebar-foot">
         设置、学习结果、审批与回滚都在本页完成。<br>

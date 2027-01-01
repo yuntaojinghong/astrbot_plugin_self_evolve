@@ -248,6 +248,11 @@ def main() -> None:
     before = dict(raw)
     res = svc.apply({"min_samples": "坏值", "不存在的键": 1})
     print("  无效提交:", res)
+    raw.save_config = lambda: False
+    failed = svc.apply({"min_samples": 27})
+    assert not failed["persisted"] and not failed["changed"] and raw == before
+    del raw.save_config
+    assert {f["key"] for g in svc.describe()["groups"] for f in g["fields"]} == set(svc.schema)
     assert raw == before, "无效值被写进去了！"
     assert len(res["rejected"]) == 2, res
     print("  OK 无效值被拒绝且未写入")

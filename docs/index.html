@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="release" content="v0.10.0">
+<meta name="release" content="v0.10.1">
 <title>自进化 · 互动学习 | AstrBot 插件</title>
 <meta name="description" content="把对话中的反馈整理成按群生效的回复偏好。每条经验都可以查看依据、审批和回滚。">
 <meta property="og:title" content="自进化 · 互动学习">
@@ -24,10 +24,10 @@
 <main>
   <section class="hero"><div class="constellation" aria-hidden="true"><i style="--x:7%;--y:14%;--d:0.0s"></i><i style="--x:70%;--y:45%;--d:-0.65s"></i><i style="--x:35%;--y:43%;--d:-1.3s"></i><i style="--x:0%;--y:8%;--d:-1.9500000000000002s"></i><i style="--x:63%;--y:35%;--d:-2.6s"></i><i style="--x:28%;--y:29%;--d:-3.25s"></i><i style="--x:91%;--y:85%;--d:-3.9000000000000004s"></i><i style="--x:56%;--y:13%;--d:-4.55s"></i><i style="--x:21%;--y:3%;--d:-5.2s"></i><i style="--x:84%;--y:55%;--d:-5.8500000000000005s"></i><i style="--x:49%;--y:74%;--d:-6.5s"></i><i style="--x:14%;--y:60%;--d:-7.15s"></i><i style="--x:77%;--y:13%;--d:-7.800000000000001s"></i><i style="--x:42%;--y:28%;--d:-8.450000000000001s"></i><i style="--x:7%;--y:10%;--d:-9.1s"></i><i style="--x:70%;--y:54%;--d:-9.75s"></i><i style="--x:35%;--y:65%;--d:-10.4s"></i><i style="--x:0%;--y:43%;--d:-11.05s"></i><i style="--x:63%;--y:83%;--d:-11.700000000000001s"></i><i style="--x:28%;--y:90%;--d:-12.35s"></i></div>
     <div class="intro">
-      <div class="release"><a href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/tag/v0.10.0">v0.10.0</a> AstrBot　/　互动学习</div>
+      <div class="release"><a href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/tag/v0.10.1">v0.10.1</a> AstrBot　/　互动学习</div>
       <h1>每个群，<br>都有自己的语气。</h1>
       <p>把对话中的反馈整理成按群生效的回复偏好。每条经验都可以查看依据、审批和回滚。</p>
-      <div class="ctas"><a href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/download/v0.10.0/astrbot_plugin_self_evolve.zip" class="download">下载插件 <span>↓</span></a><a href="#install">安装步骤　↘</a></div>
+      <div class="ctas"><a href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/download/v0.10.1/astrbot_plugin_self_evolve.zip" class="download">下载插件 <span>↓</span></a><a href="#install">安装步骤　↘</a></div>
     </div>
     <span class="serial">04　/　ADAPTIVE MEMORY</span>
   </section>
@@ -43,6 +43,7 @@
       <details name="feature" open><summary><span>01</span><b>从一次纠正开始</b></summary><p>按群统计真实反馈，样本足够后再调整表达偏好。调整只作用于提示和策略，模型权重保持原样。</p></details>
 <details name="feature"><summary><span>02</span><b>让每条经验有据可查</b></summary><p>筛选待审批群，回顾候选经验及变更依据。需要时可以驳回、遗忘或回滚。</p></details>
 <details name="feature"><summary><span>03</span><b>随时停下学习</b></summary><p>暂停后停止记录、反思和提示注入。重置会清理选中群的学习数据和缓存，操作前请核对群号。</p></details>
+      <details name="feature"><summary><span>04</span><b>直接搜索全局设置</b></summary><p>「全局设置」可搜索全部 27 项。分组按需展开，保留一键预设，修改开关不会丢失当前筛选。保存失败时恢复原配置，保留表单供重试。</p></details>
       <a class="read" href="guide.html">阅读完整指南　→</a>
     </div>
     <figure>
@@ -53,10 +54,10 @@
   <section id="install">
     <div class="kicker">开始使用</div>
     <h2>安装自进化</h2>
-    <p>在 AstrBot 插件管理中选择从链接安装，粘贴下方仓库地址。也可以上传 <a href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/download/v0.10.0/astrbot_plugin_self_evolve.zip">插件 ZIP</a>。面板建议使用 AstrBot 4.24.2 或更新版本。</p>
+    <p>在 AstrBot 插件管理中选择从链接安装，粘贴下方仓库地址。也可以上传 <a href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/download/v0.10.1/astrbot_plugin_self_evolve.zip">插件 ZIP</a>。面板建议使用 AstrBot 4.24.2 或更新版本。</p>
     <div class="copy"><code>https://github.com/yuntaojinghong/astrbot_plugin_self_evolve</code><button type="button" id="copy">复制地址</button></div>
     <ol><li>在全局设置确认学习范围，使用测试群与机器人进行几轮模型对话。</li><li>在群列表查看反馈和候选经验。需要停止时可暂停学习，已确认的经验可以回滚。</li></ol>
-    <a class="read" href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/tag/v0.10.0">查看版本更新　↗</a>
+    <a class="read" href="https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/tag/v0.10.1">查看版本更新　↗</a>
   </section>
   <section class="family"><h2>一起使用</h2><a href="https://yuntaojinghong.github.io/astrbot_plugin_neural_memory/">忆核 ↗</a><a href="https://yuntaojinghong.github.io/astrbot_plugin_anon_shudong/">匿名树洞 ↗</a><a href="https://yuntaojinghong.github.io/astrbot_plugin_panshi/">磐石 ↗</a><a href="https://yuntaojinghong.github.io/astrbot_plugin_proactive_care/">微光 ↗</a></section>
 </main>

@@ -1516,3 +1516,12 @@ html[data-theme="dark"],html:not([data-theme]) {
 
 @media(min-width:721px){.signal:before{mask-image:linear-gradient(to left,#000 0,#000 235px,transparent 500px)}}
 .walkthrough .exchange .outgoing{border-left:3px solid var(--key)}
+
+.settings-find{display:flex;align-items:center;gap:12px;margin:16px 0}
+.settings-find input{flex:1;min-width:0}
+.settings-section.card{padding:0}
+.settings-section summary.card-head{cursor:pointer;margin:0;padding:16px;flex-wrap:wrap}
+.settings-section summary::before{content:"›";color:var(--key);font-size:18px}
+.settings-section[open] summary::before{transform:rotate(90deg)}
+.settings-section .fields{padding:0 16px 16px}
+.settings-section[hidden],.settings-section [hidden]{display:none!important}

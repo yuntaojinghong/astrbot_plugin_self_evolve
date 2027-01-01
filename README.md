@@ -20,6 +20,10 @@
 ---
 
 
+## v0.10.1 更新
+
+「全局设置」可搜索全部 27 项。分组按需展开，保留一键预设，修改开关不会丢失当前筛选。保存失败时恢复原配置，保留表单供重试。
+
 ## v0.10.0 更新
 
 优先采用忆核召回的个人记忆，避免重复注入旧个人经验，继续保留群体表达风格。隔离匿名和记忆命令。新增轨道场景与反馈演示。
@@ -30,7 +34,7 @@
 
 增加学习状态、群号搜索、待审批筛选和概览入口。修复快速切群时旧详情覆盖新群、从设置返回后标签显示错误、删除当前群后继续请求空群号的问题。
 
-[项目主页](https://yuntaojinghong.github.io/astrbot_plugin_self_evolve/) · [详细指南](https://yuntaojinghong.github.io/astrbot_plugin_self_evolve/guide.html) · [下载插件 ZIP](https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/download/v0.10.0/astrbot_plugin_self_evolve.zip) · [版本记录](https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/tag/v0.10.0)
+[项目主页](https://yuntaojinghong.github.io/astrbot_plugin_self_evolve/) · [详细指南](https://yuntaojinghong.github.io/astrbot_plugin_self_evolve/guide.html) · [下载插件 ZIP](https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/download/v0.10.1/astrbot_plugin_self_evolve.zip) · [版本记录](https://github.com/yuntaojinghong/astrbot_plugin_self_evolve/releases/tag/v0.10.1)
 
 ![自进化控制台，模拟数据](docs/panel.png)
 

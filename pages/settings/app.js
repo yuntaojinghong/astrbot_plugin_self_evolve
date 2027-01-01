@@ -735,6 +735,7 @@ async function openSettings() {
     state.settings = settings;
     state.draft = {};
     renderSettings();
+    if (window.innerWidth < 920) $("#content").scrollIntoView?.({block:"start"});
   } catch (e) {
     if (seq !== viewSeq) return;
     $("#content").textContent = "加载失败，请重新打开全局设置";
@@ -753,6 +754,8 @@ function isDirty(field) {
     && JSON.stringify(state.draft[field.key]) !== JSON.stringify(field.value);
 }
 
+let settingQuery = "";
+const expandedGroups = new Map();
 function renderSettings() {
   const s = state.settings;
   const box = $("#content");
@@ -776,7 +779,7 @@ function renderSettings() {
 
   if (!s.writable) {
     box.append(el("div", { class: "alert info" }, [
-      el("span", { text: "⚠ 读不到 _conf_schema.json，本页只能查看当前值、无法保存。请确认插件文件完整。" }),
+      el("span", { text: "⚠ 设置只读，请检查插件文件和宿主保存权限。" }),
     ]));
   }
 
@@ -800,21 +803,48 @@ function renderSettings() {
     presets,
   ]));
 
-  // ---- 分组表单 ----
-  for (const group of s.groups || []) {
-    const body = el("div", { class: "fields" });
-    for (const field of group.fields) body.append(renderField(field));
-    const groupDirty = group.fields.filter(isDirty).length;
-    box.append(el("div", { class: "card" }, [
-      el("div", { class: "card-head" }, [
-        el("strong", { text: group.label }),
-        groupDirty ? el("span", { class: "tag warn", text: `${groupDirty} 项改动` }) : null,
-        el("span", { class: "grow" }),
-        el("span", { class: "card-meta", text: group.desc || "" }),
-      ]),
-      body,
-    ]));
+  const finder = el("input", {type:"search",class:"input",placeholder:"查找设置，如学习、记忆、模型",value:settingQuery,
+    "aria-label":"查找设置"});
+  const count = el("span", {class:"card-meta","aria-live":"polite"});
+  box.append(el("div",{class:"settings-find"},[finder,count]));
+  const sections=(s.groups || []).map((group,i)=>{
+    const body=el("div",{class:"fields"});
+    const rows=group.fields.map(field=>{
+      const row=renderField(field);
+      row.dataset.key=field.key;
+      body.append(row);
+      return row;
+    });
+    const n=group.fields.filter(isDirty).length;
+    const name=group.key || group.label;
+    const section=el("details",{class:"card settings-section"},[
+      el("summary",{class:"card-head"},[
+        el("strong",{text:group.label}),
+        el("span",{class:"grow"}),
+        n?el("span",{class:"tag warn",text:n+" 项改动"}):null,
+        el("span",{class:"card-meta",text:group.fields.length+" 项"})
+      ]),body]);
+    section.open=expandedGroups.get(name)??(!i||!!n);
+    section.ontoggle=()=>{if(!settingQuery)expandedGroups.set(name,section.open)};
+    box.append(section);
+    return {section,rows,group,name};
+  });
+  function filterFields(){
+    settingQuery=finder.value.trim().toLowerCase();
+    let total=0;
+    sections.forEach(({section,rows,group,name},i)=>{
+      const all=group.label.toLowerCase().includes(settingQuery);
+      for(const row of rows){
+        row.hidden=!all&&!row.textContent.toLowerCase().includes(settingQuery);
+        if(!row.hidden) total++;
+      }
+      section.hidden=rows.every(row=>row.hidden);
+      section.open=settingQuery?!section.hidden:(expandedGroups.get(name)??(!i||group.fields.some(isDirty)));
+    });
+    count.textContent=total?"共 "+total+" 项":"没有匹配项";
   }
+  finder.oninput=filterFields;
+  filterFields();
 
   // ---- 底部操作条 ----
   box.append(el("div", { class: "sticky-actions" }, [
@@ -825,7 +855,7 @@ function renderSettings() {
       onClick: () => { state.draft = {}; renderSettings(); },
     }),
     el("button", {
-      class: "btn primary", text: "保存",
+      class: "btn primary", text: "保存", disabled: !s.writable,
       onClick: doSaveConfig,
     }),
   ]));
@@ -982,6 +1012,10 @@ async function doSaveConfig() {
   }
   return withBusy(async () => {
     const r = await apiPost("config/save", { values: dirty });
+    if (r.persisted===false && !r.changed?.length) {
+      flash([r.message||"保存失败",...(r.rejected||[])].join(" · "));
+      return;
+    }
     state.settings = await apiGet("config");
     state.draft = {};
     renderSettings();

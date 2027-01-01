@@ -225,7 +225,7 @@ class ConfigService:
             "presets": PRESETS,
             "current": current,
             "defaults": defaults,
-            "writable": bool(self.schema),
+            "writable": bool(self.schema) and callable(getattr(self.plugin.config, "save_config", None)),
         }
 
     # ==================================================================
@@ -335,8 +335,14 @@ class ConfigService:
             return {"changed": [], "rejected": rejected, "persisted": False,
                     "message": "当前配置对象不可写"}
 
+        previous = dict(raw)
         raw.update(patch)
         persisted, note = self._persist(patch)
+        if not persisted:
+            raw.clear()
+            raw.update(previous)
+            return {"changed": [], "rejected": rejected, "persisted": False,
+                    "message": "保存失败，已恢复原设置。请检查配置目录写入权限。"}
         return {
             "changed": changed,
             "rejected": rejected,
@@ -345,35 +351,19 @@ class ConfigService:
         }
 
     def _persist(self, patch: dict) -> tuple[bool, str]:
-        """尽力把配置写盘。
-
-        写盘失败不影响**本次运行**（内存已更新），只是重启后回退。
-        """
-        raw = self.plugin.config
-        save = getattr(raw, "save_config", None)
+        """与 AstrBot 的同步保存接口兼容。返回 False 也属于写入失败。"""
+        save = getattr(self.plugin.config, "save_config", None)
         if not callable(save):
-            return False, "配置对象不支持保存，重启后会回退"
-
-        # 优先用 replace_config 参数做一次合并保存；
-        # 老版本签名不同就直接就地保存（值已经在 raw 里了）。
+            return False, "配置不可写"
         try:
             params = inspect.signature(save).parameters
         except (TypeError, ValueError):
             params = {}
         try:
-            if "replace_config" in params:
-                save(replace_config=dict(patch))
-            else:
-                save()
-            return True, ""
-        except TypeError:
-            try:
-                save()
-                return True, ""
-            except Exception as exc:
-                return False, f"保存失败：{exc}"
-        except Exception as exc:
-            return False, f"保存失败：{exc}"
+            result = save(replace_config=dict(patch)) if "replace_config" in params else save()
+            return (False, "配置写入失败") if result is False else (True, "")
+        except Exception:
+            return False, "配置写入失败"
 
     async def apply_async(self, payload: dict) -> dict:
         """save_config 是同步阻塞的，放到线程里跑，别堵事件循环。"""
